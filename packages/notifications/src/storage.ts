@@ -10,6 +10,8 @@ export interface PushPreferences {
   sound: boolean
   /** Show one notification per conversation instead of one per message. */
   group: boolean
+  /** A button that marks a conversation as read, also on a locked screen. Only for people who want it. */
+  markRead: boolean
   locale: string
   appName: string
   /** Path of the app icon on this server. */
@@ -36,6 +38,7 @@ export const defaultPreferences: PushPreferences = {
   calls: true,
   sound: true,
   group: true,
+  markRead: false,
   locale: 'en',
   appName: 'Nemux Talk',
   icon: '',

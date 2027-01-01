@@ -212,6 +212,16 @@ describe('branding', () => {
     const { status, data } = await call(admin, 'POST', 'import', file('file', JSON.stringify(old)))
     expect(status).toBe(200)
     expect(data.values).toMatchObject({ ...values, accents: '' })
+    for (const bad of [
+      { theme: 'nextcloud-dark' },
+      { primaryColor: '#123456;}body{display:none' },
+      { accents: 'url(https://evil.example)' },
+      { welcomeText: 'a\u0000b' },
+    ]) {
+      const broken = JSON.stringify({ ...old, values: { ...values, ...bad } })
+      expect((await call(admin, 'POST', 'import', file('file', broken))).status, broken).toBe(400)
+    }
+    expect((await call(admin, 'GET', 'export')).data.values, 'the last good one stays').toEqual(data.values)
   })
 
   it('puts the theme into the page before the app runs, with the nonce of Nextcloud', async () => {
@@ -223,6 +233,34 @@ describe('branding', () => {
     expect(page.match(/<script nonce="[^"]+">/g), 'one inline script').toHaveLength(1)
     const meta = /<meta name="nemux-themes" content="([^"]+)"/.exec(page)![1]!.replaceAll('&quot;', '"')
     expect(JSON.parse(meta)).toMatchObject({ theme: 'nord', choice: true })
+    // As strict as any other page of Nextcloud, and no script without the nonce.
+    const scripts = /script-src ([^;]*)/.exec(response.headers.get('content-security-policy')!)![1]!
+    expect(scripts).not.toMatch(/unsafe-inline|unsafe-eval|https?:|\*/)
+    expect(page.match(/<script(?![^>]* nonce=")/g)).toBeNull()
+  })
+
+  it('does not trust what was stored without the form', async () => {
+    const evil = {
+      primaryColor: '#aa3300;background:url(https://evil.example)',
+      accents: '#aa3300,red;}</style><script>alert(1)</script>',
+      theme: '"><script>alert(1)</script>',
+      supportUrl: 'javascript:alert(1)',
+    }
+    const set = (name: string, value: string) => occ('config:app:set', 'nemux_talk', name, '--value', value)
+    for (const [name, value] of Object.entries(evil)) set(name, value)
+    const stored = async () => (await config(bob)).branding
+    await expect.poll(async () => (await stored()).theme, { timeout: 8000, interval: 250 }).toBe('system')
+    expect(await stored()).toMatchObject({ primaryColor: '#2f6bff', accents: '', supportUrl: '' })
+    const pages = await Promise.all([
+      bob.fetch(`${APP}app/chats`),
+      bob.fetch(`${APP}app.webmanifest`),
+      admin.fetch('/index.php/settings/admin/nemux_talk'),
+    ])
+    for (const page of pages) {
+      expect(page.status).toBe(200)
+      expect(await page.text()).not.toMatch(/alert\(1\)|evil\.example/)
+    }
+    await call(admin, 'DELETE', 'branding')
   })
 })
 

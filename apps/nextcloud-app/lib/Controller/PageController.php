@@ -12,6 +12,7 @@ namespace OCA\NemuxTalk\Controller;
 use OCA\NemuxTalk\AppInfo\Application;
 use OCA\NemuxTalk\Service\Branding;
 use OCA\NemuxTalk\Service\Features;
+use OCA\NemuxTalk\Service\Themes;
 use OCP\AppFramework\Controller;
 use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\Attribute\FrontpageRoute;
@@ -67,7 +68,7 @@ class PageController extends Controller {
 		$asset = fn (string $file): string => $this->urlGenerator->linkTo(Application::APP_ID, 'web/' . $file);
 		$brand = $this->branding->values();
 		$features = $this->features->values();
-		$themes = Branding::themes();
+		$themes = Themes::all();
 		$response = new TemplateResponse(Application::APP_ID, 'main', [
 			'script' => $asset($entry['file']),
 			'styles' => array_map($asset, $entry['css']),

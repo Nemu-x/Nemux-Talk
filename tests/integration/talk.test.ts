@@ -63,6 +63,26 @@ describe('conversations', () => {
     expect(after.messages.find((item) => item.id === sent.id)?.deleted).toBe(true)
   })
 
+  /** What the button in a notification sends. The session of the browser decides, never the sender. */
+  it('marks as read only for the person who asks, and never for another site', async () => {
+    const room = await alice.api.createOneToOne('bob')
+    await alice.send(room.token, 'Unread')
+    const unread = async () => (await bob.api.room(room.token)).unreadMessages
+    const waiting = await unread()
+    expect(waiting).toBeGreaterThan(0)
+    const read = (client: Client, headers: Record<string, string>) =>
+      client.fetch(`/ocs/v2.php/apps/spreed/api/v1/chat/${room.token}/read`, { method: 'POST', headers })
+    const own = { 'OCS-APIRequest': 'true', Accept: 'application/json' }
+    // A form or a picture on another page cannot send this header.
+    expect((await read(bob, { Accept: 'application/json' })).status, 'without the header').toBe(412)
+    expect((await read(new Client(), own)).status, 'signed out').toBe(401)
+    expect((await read(carol, own)).status, 'not in the conversation').toBe(404)
+    expect((await read(alice, own)).status, 'the other person').toBe(200)
+    expect(await unread(), 'nothing of this was for Bob').toBe(waiting)
+    expect((await read(bob, own)).status).toBe(200)
+    expect(await unread()).toBe(0)
+  })
+
   it('hides a conversation from everybody else', async () => {
     const room = await alice.api.createGroup('Private group')
     await expect(carol.api.room(room.token)).rejects.toMatchObject({ status: 404 })

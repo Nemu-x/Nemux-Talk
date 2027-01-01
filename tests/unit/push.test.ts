@@ -94,12 +94,19 @@ describe('buildNotification', () => {
     })
   })
 
-  it('offers to read a message without opening it, where there is a conversation', () => {
-    const actions = (patch: object) => view(patch).options.actions?.map((item) => item.action)
+  it('offers to read a message without opening it only to people who want that', () => {
+    expect(defaultPreferences.markRead).toBe(false)
+    expect(view().options).not.toHaveProperty('actions')
+    const actions = (patch: object) =>
+      view(patch, { markRead: true }).options.actions?.map((item) => item.action)
     expect(actions({})).toEqual(['read'])
     expect(actions({ t: 'mention' })).toEqual(['read'])
     for (const patch of [{ t: 'reaction' }, { t: 'missed' }, { t: 'invitation' }, { room: '../x' }])
       expect(actions(patch), JSON.stringify(patch)).toBeUndefined()
+  })
+
+  it('remembers whom it is for', () => {
+    expect(view({}, { owner: 'bob' }).options.data).toMatchObject({ owner: 'bob' })
   })
 
   it('uses an icon of this server only', () => {

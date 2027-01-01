@@ -9,6 +9,9 @@ declare(strict_types=1);
 
 /** @var array $_ */
 /** @var \OCP\IL10N $l */
+// Right after an update, PHP can still have the old classes in its cache.
+$_['themes'] ??= \OCA\NemuxTalk\Service\Themes::all();
+$_['values'] += ['accents' => ''];
 $features = [
 	'audioCalls' => $l->t('Calls'),
 	'videoCalls' => $l->t('Video in calls'),

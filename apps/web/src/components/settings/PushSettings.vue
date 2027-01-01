@@ -60,8 +60,11 @@ const isOn = (event: Event) => (event.target as HTMLInputElement).checked
   <p v-if="push.support !== 'ok'" class="muted">{{ t(`settings.push.support.${push.support}`) }}</p>
   <p v-else-if="push.permission === 'denied'" class="muted">{{ t('settings.push.denied') }}</p>
 
-  <label v-for="key in ['preview', 'calls', 'sound', 'group'] as const" :key="key" class="option">
-    <span>{{ t(`settings.push.${key}`) }}</span>
+  <label v-for="key in ['preview', 'calls', 'sound', 'group', 'markRead'] as const" :key="key" class="option">
+    <span
+      >{{ t(`settings.push.${key}`)
+      }}<span v-if="key === 'markRead'" class="small muted hint">{{ t('settings.push.markRead.hint') }}</span></span
+    >
     <input
       type="checkbox"
       :checked="push.preferences[key]"
@@ -119,6 +122,9 @@ const isOn = (event: Event) => (event.target as HTMLInputElement).checked
   align-items: center;
   gap: 4px 10px;
   color: var(--muted);
+}
+.hint {
+  display: block;
 }
 .steps .done {
   color: inherit;

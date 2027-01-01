@@ -27,7 +27,7 @@ What only people with devices can answer. Nothing is ticked until somebody has d
 
 - [ ] App closed, screen locked: a call and a message arrive. Is there a sound?
 - [ ] App open in the background: it rings once, not twice
-- [ ] "Mark as read" on Android
+- [ ] Android: no button "Mark as read" at first. After switching it on, it works, also on the locked screen
 - [ ] The notification of a call is gone after declining, and becomes a missed call when the caller gives up
 
 ## Phone

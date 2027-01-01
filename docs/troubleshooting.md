@@ -5,7 +5,7 @@ Start with the two pages that know most: Settings → Diagnostics in Nemux Talk 
 | Problem | Look at |
 | --- | --- |
 | The app does not open after an update | `occ status` says `needsDbUpgrade: true`: run `occ upgrade` and, if it was on, `occ maintenance:mode --off` |
-| An error page directly after an update | PHP still has old files in its cache. [Reload PHP](installation.md#update), or wait a minute |
+| An error page directly after an update | PHP still has old files in its cache. Wait a minute, or [reload PHP](installation.md#update). Nothing else has to be restarted |
 | The old version is still there | Reload the window, or close every window of Nemux Talk once. "An update is ready" must be accepted |
 | "App is not compatible" | [Supported versions](compatibility.md#server) |
 | Nemux Talk is not in the menu | Is the app limited to a group? `occ app:list`, and Administration → Apps |

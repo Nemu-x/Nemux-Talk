@@ -19,7 +19,7 @@ How they are built: [Architecture](architecture/webpush.md). Setup for administr
 - A missed call replaces the notification of the call. Answering or declining, here or on another device, removes it. On Apple devices only the app on that device can do this, because Safari ends subscriptions that receive silent pushes.
 - A call that is over is also removed by the next push and by the next start of the app.
 - A tap on a call asks the server first. Nothing rings for a call that is over.
-- "Mark as read" on messages works without opening the app, if the same person is still signed in. Otherwise the conversation opens.
+- A button "Mark as read" can be switched on under Settings → Notifications, for each device. **It is off at first**, because many systems also show it on the locked screen. It marks the whole conversation, without opening the app. If the notification is for somebody else than the person who is signed in now, or if the button was switched off in the meantime, nothing is marked and the conversation opens instead.
 - Name and text can be switched off, for the person or for the whole server.
 
 ## By system

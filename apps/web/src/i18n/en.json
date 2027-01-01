@@ -201,6 +201,8 @@
   "settings.push.preview": "Show message text",
   "settings.push.sound": "Sound",
   "settings.push.group": "One notification per conversation",
+  "settings.push.markRead": "Button “Mark as read”",
+  "settings.push.markRead.hint": "Marks the conversation as read without opening it. Your system may show the button on the locked screen as well.",
   "settings.push.state.unsupported": "Not available",
   "settings.push.state.denied": "Blocked in the browser",
   "settings.push.state.off": "Off",

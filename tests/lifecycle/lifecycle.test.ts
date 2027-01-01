@@ -16,8 +16,11 @@ const RELEASES: Record<string, string> = {
 const OLD = process.env.NEMUX_FROM || '0.1.0-alpha.2'
 const OLD_FILE = 'build/old/nemux_talk.tar.gz'
 const STOCK = '/apps/notifications/api/v2/webpush'
-const install = (archive: string) =>
-  execFileSync('scripts/ci/nextcloud.sh', ['install', archive], { stdio: 'inherit' })
+const install = (archive: string, env: Record<string, string> = {}) =>
+  execFileSync('scripts/ci/nextcloud.sh', ['install', archive], {
+    stdio: 'inherit',
+    env: { ...process.env, ...env },
+  })
 
 let receiver: PushReceiver
 let alice: Client
@@ -195,6 +198,7 @@ it('keeps its data and everything else when it is updated', async () => {
   occ('group:add', 'testers')
   occ('group:adduser', 'testers', 'alice')
   occ('group:adduser', 'testers', 'bob')
+  occ('group:adduser', 'testers', 'admin')
   occ('app:enable', 'nemux_talk', '--groups', 'testers')
   const talk = await conversations()
   expect(JSON.stringify(talk)).toContain('plan.txt')
@@ -202,6 +206,11 @@ it('keeps its data and everything else when it is updated', async () => {
   const old = await manifest()
   expect(old).toMatchObject({ name: 'Example Chat', theme_color: '#aa3300' })
   const key = sql("SELECT configvalue FROM oc_appconfig WHERE configkey = 'push_private_key'")
+  const exported = first
+    ? ''
+    : await admin
+        .fetch('/index.php/apps/nemux_talk/admin/export', { headers: { requesttoken } })
+        .then((answer) => answer.text())
 
   // Settings of the administrator that only the command line can change.
   occ('config:app:set', 'nemux_talk', 'push_delivery', '--value', 'auto')
@@ -212,7 +221,38 @@ it('keeps its data and everything else when it is updated', async () => {
   const devices = () => sql('SELECT * FROM oc_nemux_push_subs')
   const [oldSettings, oldDevices] = [settings(), devices()]
 
-  install(ARCHIVE)
+  // PHP has the old version in its cache, and nobody tells it about the new one.
+  const pages: [Client, string][] = [
+    [alice, `${APP}app/chats`],
+    [alice, `${APP}app.webmanifest`],
+    [alice, `${APP}worker.js`],
+    [admin, '/index.php/settings/admin/nemux_talk'],
+  ]
+  const look = async () => {
+    const answers = await Promise.all(
+      pages.map(async ([client, path]) => {
+        const answer = await client.fetch(path, { redirect: 'manual' })
+        return [path, answer.status, await answer.text()] as const
+      }),
+    )
+    // Nextcloud itself asks for the upgrade until it has noticed that it is done.
+    const upgrading = answers.some(([, status]) => status === 503)
+    if (!upgrading) for (const [path, status] of answers) expect([path, status]).toEqual([path, 200])
+    return { upgrading, page: answers[0]![2] }
+  }
+  for (let round = 0; round < 10; round++) await look()
+  install(ARCHIVE, { NEMUX_NO_RELOAD: '1' })
+  const updated = Date.now()
+  await expect.poll(async () => (await look()).upgrading, { timeout: 15_000, interval: 250 }).toBe(false)
+  let page = ''
+  while (Date.now() - updated < 75_000) {
+    const now = await look()
+    expect(now.upgrading).toBe(false)
+    page = now.page
+    await new Promise((resolve) => setTimeout(resolve, 500))
+  }
+  expect(page, 'the new version, without any restart').toContain('nemux-themes')
+
   expect(await conversations(), 'conversations, messages and attachments').toEqual(talk)
   expect(settings()).toBe(oldSettings)
   expect(settings()).toContain('testers')
@@ -224,22 +264,39 @@ it('keeps its data and everything else when it is updated', async () => {
   expect(await manifest()).toMatchObject({ id, start_url, scope, icons, name: 'Example Chat' })
   expect((await alice.fetch(icons[0].src)).status).toBe(200)
   if (!first) {
-    const page = (await (await alice.fetch(`${APP}app/chats`)).text()).replaceAll('\\/', '/')
+    const text = (await (await alice.fetch(`${APP}app/chats`)).text()).replaceAll('\\/', '/')
     for (const value of [
       '&quot;theme&quot;:&quot;amoled',
       'example.com/legal',
       'logo.png',
       '&quot;screenShare&quot;:false',
     ])
-      expect(page).toContain(value)
+      expect(text).toContain(value)
   }
   expect(sql('SELECT count(*) FROM oc_nemux_push_stats')).toMatch(/^\d+$/)
+  if (!first) {
+    // A file that alpha 2 itself has written gives the same branding again.
+    const { version, values } = JSON.parse(exported) as { version: number; values: Record<string, string> }
+    expect(version).toBe(1)
+    const exchange = async (path: string, init: RequestInit) => {
+      const headers = { requesttoken: await admin.session.refreshToken(), ...(init.headers as object) }
+      const answer = await admin.fetch(`/index.php/apps/nemux_talk/admin/${path}`, { ...init, headers })
+      expect(answer.status, path).toBe(200)
+      return (await answer.json()) as { values: Record<string, string> }
+    }
+    await exchange('branding', { method: 'DELETE' })
+    const form = new FormData()
+    form.append('file', new Blob([exported]), 'branding.json')
+    await exchange('import', { method: 'POST', body: form })
+    const now = await exchange('export', {})
+    expect(now).toMatchObject({ version: 2, values: { ...values, accents: '' } })
+  }
   expect(await snapshot()).toEqual(before)
   await stockStillWorks('After the update')
   await talkStillWorks()
   expect((await device.take()).payload).toMatchObject({ t: 'message', body: 'After the update' })
   occ('config:app:set', 'nemux_talk', 'enabled', '--value', 'yes')
-})
+}, 240_000)
 
 it('can be limited to a group', async () => {
   occ('group:add', 'pilot')

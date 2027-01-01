@@ -38,7 +38,6 @@ chown -R www-data: /tmp/nemux_new
 mv custom_apps/nemux_talk /tmp/nemux_talk.old \
   && mv /tmp/nemux_new/nemux_talk custom_apps/ \
   && sudo -u www-data php occ upgrade
-systemctl reload php8.4-fpm   # with your version of PHP; with mod_php: systemctl reload apache2
 ```
 
 **Official container**, here with the name `nextcloud`
@@ -51,11 +50,19 @@ docker exec nextcloud sh -c 'mkdir /tmp/nemux_new \
   && mv custom_apps/nemux_talk /tmp/nemux_talk.old \
   && mv /tmp/nemux_new/nemux_talk custom_apps/'
 docker exec -u www-data nextcloud php occ upgrade
-docker exec nextcloud apache2ctl graceful   # image with fpm: docker exec nextcloud sh -c 'kill -USR2 1'
 docker cp nextcloud:/tmp/nemux_talk.old ./nemux_talk.old   # the container forgets /tmp
 ```
 
-The reload matters: PHP often looks for changed files only once a minute, and would mix the old and the new version until then. It does not interrupt anybody.
+**Nothing has to be restarted.** PHP looks for changed files by itself, with the usual settings within a minute, and until then some people still get the old version. CI opens the pages all through this minute.
+
+Only if PHP never looks (`opcache.validate_timestamps=0`), or to have the new version at once, reload PHP alone. Nextcloud, the database, the High Performance Backend and TURN go on running, and nobody is interrupted:
+
+| | |
+| --- | --- |
+| PHP-FPM | `systemctl reload php8.4-fpm`, with your version |
+| Apache with mod_php | `systemctl reload apache2` |
+| Official container | `docker exec nextcloud apache2ctl graceful` |
+| Official container with FPM | `docker exec nextcloud sh -c 'kill -USR2 1'` |
 
 Then look at it: `occ status` must say `needsDbUpgrade: false` and `maintenance: false`.
 
@@ -86,7 +93,7 @@ chown -R www-data: custom_apps/nemux_talk
 sudo -u www-data php occ app:enable nemux_talk
 ```
 
-Reload PHP as above. This deletes the push subscriptions. Every device registers again when Nemux Talk is opened there. The branding stays; older versions ignore the fields that they do not know, and use their own default for a theme that they do not have. Conversations and files are not affected, they belong to Talk.
+If old pages stay, [reload PHP](#update). This deletes the push subscriptions. Every device registers again when Nemux Talk is opened there. The branding stays; older versions ignore the fields that they do not know, and use their own default for a theme that they do not have. Conversations and files are not affected, they belong to Talk.
 
 To keep the subscriptions as well, restore the tables `oc_nemux_push_subs`, `oc_nemux_push_queue`, `oc_nemux_push_calls`, the rows of `nemux_talk` in `oc_appconfig`, and the old folder from the backup instead of removing the app.
 

@@ -25,8 +25,9 @@ cd /path/to/nextcloud
 mkdir /tmp/nemux_new && tar -xzf /path/to/nemux_talk.tar.gz -C /tmp/nemux_new
 chown -R www-data: /tmp/nemux_new
 mv custom_apps/nemux_talk /tmp/nemux_talk.old && mv /tmp/nemux_new/nemux_talk custom_apps/ && sudo -u www-data php occ upgrade
-systemctl reload php8.4-fpm   # your version; with mod_php: systemctl reload apache2
 ```
+
+Nothing has to be restarted. PHP notices the new files within a minute. Only with `opcache.validate_timestamps=0` it needs a reload: `systemctl reload php8.4-fpm`, with your version.
 
 [The same for the official container](https://github.com/Nemu-x/Nemux-Talk/blob/TAG/docs/installation.md#update)
 
@@ -39,4 +40,4 @@ mv /tmp/nemux_talk.old custom_apps/nemux_talk
 sudo -u www-data php occ app:enable nemux_talk --groups testers
 ```
 
-[All details](https://github.com/Nemu-x/Nemux-Talk/blob/TAG/docs/installation.md) · [Security review](https://github.com/Nemu-x/Nemux-Talk/blob/TAG/docs/security/review-VERSION.md) · [What to try on real devices](https://github.com/Nemu-x/Nemux-Talk/blob/TAG/docs/testing/manual-beta1-checklist.md)
+[All details](https://github.com/Nemu-x/Nemux-Talk/blob/TAG/docs/installation.md) · [Security review](https://github.com/Nemu-x/Nemux-Talk/blob/TAG/docs/security/review-VERSION.md) · [What was tested, and what was not](https://github.com/Nemu-x/Nemux-Talk/blob/TAG/docs/testing/results-VERSION.md) · [What to try on real devices](https://github.com/Nemu-x/Nemux-Talk/blob/TAG/docs/testing/manual-beta1-checklist.md)

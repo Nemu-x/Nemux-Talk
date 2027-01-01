@@ -66,19 +66,15 @@ class Branding {
 	}
 
 	/**
-	 * The file is shared with the client, so both know the same themes and colours.
+	 * The command line can store anything, so values are checked here as well.
 	 *
-	 * @return array{presets: list<string>, adaptive: array<string, array<string, string>>, palettes: array<string, array<string, string>>}
+	 * @return array<string, string>
 	 */
-	public static function themes(): array {
-		return json_decode((string)file_get_contents(__DIR__ . '/../../themes.json'), true, 8, JSON_THROW_ON_ERROR);
-	}
-
-	/** @return array<string, string> */
 	public function values(): array {
 		$values = [];
 		foreach (self::DEFAULTS as $key => $default) {
-			$values[$key] = $this->config->getAppValueString($key, $default) ?: $default;
+			$value = $this->config->getAppValueString($key, $default);
+			$values[$key] = $value !== '' && self::isValid($key, $value) ? $value : $default;
 		}
 		return $values;
 	}
@@ -112,21 +108,24 @@ class Branding {
 				throw new InvalidArgumentException((string)$key);
 			}
 			$value = trim($value);
-			$valid = $value === '' || match ($key) {
-				'primaryColor', 'backgroundColor' => preg_match('/^#[0-9a-f]{6}$/iD', $value) === 1,
-				'supportUrl', 'privacyUrl', 'legalUrl' => self::isHttpsUrl($value),
-				'accents' => preg_match(self::ACCENTS, $value) === 1,
-				'theme' => in_array($value, self::themes()['presets'], true),
-				default => mb_check_encoding($value, 'UTF-8')
-					&& mb_strlen($value) <= (self::LENGTHS[$key] ?? self::DEFAULT_LENGTH)
-					&& preg_match($key === 'welcomeText' ? '/[\x00-\x09\x0b-\x1f\x7f]/' : '/[\x00-\x1f\x7f]/', $value) === 0,
-			};
-			if (!$valid) {
+			if ($value !== '' && !self::isValid((string)$key, $value)) {
 				throw new InvalidArgumentException((string)$key);
 			}
 			$clean[(string)$key] = $value;
 		}
 		return $clean;
+	}
+
+	private static function isValid(string $key, string $value): bool {
+		return match ($key) {
+			'primaryColor', 'backgroundColor' => preg_match('/^#[0-9a-f]{6}$/iD', $value) === 1,
+			'supportUrl', 'privacyUrl', 'legalUrl' => self::isHttpsUrl($value),
+			'accents' => preg_match(self::ACCENTS, $value) === 1,
+			'theme' => in_array($value, Themes::all()['presets'], true),
+			default => mb_check_encoding($value, 'UTF-8')
+				&& mb_strlen($value) <= (self::LENGTHS[$key] ?? self::DEFAULT_LENGTH)
+				&& preg_match($key === 'welcomeText' ? '/[\x00-\x09\x0b-\x1f\x7f]/' : '/[\x00-\x1f\x7f]/', $value) === 0,
+		};
 	}
 
 	public static function isHttpsUrl(string $url): bool {

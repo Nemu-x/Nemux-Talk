@@ -186,7 +186,7 @@ worker.addEventListener('notificationclick', (event) => {
   const path = data.url ?? 'app/chats'
   event.waitUntil(
     (async () => {
-      if (event.action === 'read' && data.room && (await markRead(data.room))) return
+      if (event.action === 'read' && (await markRead(data))) return
       // Only windows of this app: matchAll() leaves out pages that the worker does not control.
       const [client] = await windows()
       if (client) {
@@ -200,13 +200,14 @@ worker.addEventListener('notificationclick', (event) => {
 })
 
 /** The same request that the app sends when somebody opens the conversation. */
-async function markRead(room: string): Promise<boolean> {
+async function markRead({ room, owner }: NotificationData): Promise<boolean> {
   try {
-    const { nextcloudRoot, owner } = await loadPreferences()
-    const http = workerHttp(nextcloudRoot)
-    // Somebody else may have signed in since the notification came.
+    const preferences = await loadPreferences()
+    // The notification can be older than the last change of the setting, or belong to somebody else.
+    if (!room || !owner || !preferences.markRead || preferences.owner !== owner) return false
+    const http = workerHttp(preferences.nextcloudRoot)
     const { data } = await http.ocs<{ id: string }>('GET', '/cloud/user')
-    if (!owner || data.id !== owner) return false
+    if (data.id !== owner) return false
     await http.ocs('POST', `/apps/spreed/api/v1/chat/${encodeURIComponent(room)}/read`)
     await tell({ type: 'push-received' })
     return true

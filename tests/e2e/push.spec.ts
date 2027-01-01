@@ -136,24 +136,80 @@ test('rings for a call and turns it into a missed one', async ({ page }) => {
     .toEqual([expect.objectContaining({ tag: `call:${token}`, requireInteraction: false })])
 })
 
-test('reads a message from its notification', async ({ page, context }) => {
+test('marks a message as read only when that is switched on, and only for the same person', async ({
+  page,
+  context,
+}) => {
   await enabled(page)
-  await elsewhere(page)
-  await alice.send(token, 'Only a question')
-  await expect.poll(() => notifications(page)).toHaveLength(1)
   const bob = await Client.login('bob')
-  expect((await bob.api.room(token)).unreadMessages).toBeGreaterThan(0)
+  const unread = async () => (await bob.api.room(token)).unreadMessages
   const worker = context.serviceWorkers().find((item) => item.url() === `${SCOPE}worker.js`)!
-  await worker.evaluate(async () => {
-    const scope = self as unknown as ServiceWorkerGlobalScope
-    const [notification] = await scope.registration.getNotifications()
-    const event = new NotificationEvent('notificationclick', { notification: notification!, action: 'read' })
-    let done: Promise<unknown> = Promise.resolve()
-    Object.defineProperty(event, 'waitUntil', { value: (promise: Promise<unknown>) => (done = promise) })
-    scope.dispatchEvent(event)
-    await done
-  })
-  await expect.poll(async () => (await bob.api.room(token)).unreadMessages).toBe(0)
+  /** Returns the buttons that were there, and presses "Mark as read" anyway. */
+  const press = (owner = '', session = '') =>
+    worker.evaluate(
+      async ([other, signedIn]) => {
+        const scope = self as unknown as ServiceWorkerGlobalScope
+        let [notification] = await scope.registration.getNotifications()
+        const buttons = (notification as unknown as { actions: { action: string }[] }).actions
+        if (other) {
+          const { tag, data } = notification!
+          await scope.registration.showNotification('Hello', { tag, data: { ...data, owner: other } })
+          ;[notification] = await scope.registration.getNotifications()
+        }
+        const event = new NotificationEvent('notificationclick', {
+          notification: notification!,
+          action: 'read',
+        })
+        let done: Promise<unknown> = Promise.resolve()
+        Object.defineProperty(event, 'waitUntil', { value: (promise: Promise<unknown>) => (done = promise) })
+        // An open conversation would be read by the app itself. Here only the worker counts.
+        const all = scope.clients.matchAll.bind(scope.clients)
+        const opened: string[] = []
+        scope.clients.matchAll = (async () => []) as typeof all
+        scope.clients.openWindow = async (url) => {
+          opened.push(String(url))
+          return null
+        }
+        const request = scope.fetch
+        if (signedIn)
+          scope.fetch = async (input, init) =>
+            String(input).endsWith('/cloud/user')
+              ? Response.json({ ocs: { data: { id: signedIn } } })
+              : request.call(scope, input, init)
+        scope.dispatchEvent(event)
+        await done
+        scope.clients.matchAll = all
+        scope.fetch = request
+        return { buttons: buttons.map(({ action }) => action), opened: opened.length }
+      },
+      [owner, session] as const,
+    )
+  const receive = async (text: string) => {
+    await elsewhere(page)
+    await alice.send(token, text)
+    await expect.poll(() => notifications(page)).toHaveLength(1)
+    expect(await unread()).toBeGreaterThan(0)
+  }
+
+  await expect(page.getByTestId('push-markRead'), 'off at first').not.toBeChecked()
+  await receive('Only a question')
+  expect(await press(), 'the conversation opens instead').toEqual({ buttons: [], opened: 1 })
+  expect(await unread()).toBeGreaterThan(0)
+
+  await page.goto(`${APP}app/settings#notifications`)
+  await page.getByTestId('push-markRead').check()
+  await page.waitForTimeout(300)
+  await receive('Another question')
+  expect(await press('carol'), 'left from somebody else').toEqual({ buttons: ['read'], opened: 1 })
+  expect(await unread()).toBeGreaterThan(0)
+
+  await receive('One more question')
+  expect(await press('', 'carol'), 'somebody else is signed in').toEqual({ buttons: ['read'], opened: 1 })
+  expect(await unread()).toBeGreaterThan(0)
+
+  await receive('The last question')
+  expect(await press()).toEqual({ buttons: ['read'], opened: 0 })
+  await expect.poll(unread).toBe(0)
   await expect(page, 'nothing opens').toHaveURL(/\/app\/calls$/)
   expect(await notifications(page)).toEqual([])
 })

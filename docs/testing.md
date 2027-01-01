@@ -29,14 +29,16 @@ The push service of a browser cannot be used in CI. [`push-receiver.ts`](../test
 | Click opens the right conversation in the existing window | E2E |
 | New version of the worker, `pushsubscriptionchange` | E2E |
 | New server key | integration |
-| Mark as read, calls that are over, declined in the app | E2E |
+| Mark as read: off at first, other account, other session, switched off later | unit, E2E |
+| Mark as read: no header against cross-site requests, signed out, not in the conversation | integration |
+| Calls that are over, declined in the app | E2E |
 | Removal without effect on others | lifecycle |
 
 **Not proven by this:** that a push reaches a phone with a locked screen. See the [device matrix](testing/webpush-device-matrix.md).
 
 ## Other apps stay as they are
 
-`tests/lifecycle` starts without Nemux Talk and takes a [snapshot](../tests/support/snapshot.ts): every script and manifest that other apps serve (byte for byte), their push subscriptions, tables, settings, background jobs, all files outside of `custom_apps/nemux_talk`, and Nextcloud's own integrity check. Then it installs a published older version (alpha 2, in a job of its own alpha 1), with a branding, switches, a group, conversations, a file and a registered device, and updates to the current version. After installing, updating, limiting to a group, disabling, removing and installing again, the snapshot has to be the same. The old subscription, the key, the icons and the identity of the installed app have to survive the update. Nextcloud's own push has to arrive after each step.
+`tests/lifecycle` starts without Nemux Talk and takes a [snapshot](../tests/support/snapshot.ts): every script and manifest that other apps serve (byte for byte), their push subscriptions, tables, settings, background jobs, all files outside of `custom_apps/nemux_talk`, and Nextcloud's own integrity check. Then it installs a published older version (alpha 2, in a job of its own alpha 1), with a branding, switches, a group, conversations, a file and a registered device, and updates to the current version. PHP is not reloaded for that: all pages have to open during the minute in which old and new files are mixed. A branding that alpha 2 has exported is imported again. After installing, updating, limiting to a group, disabling, removing and installing again, the snapshot has to be the same. The old subscription, the key, the icons and the identity of the installed app have to survive the update. Nextcloud's own push has to arrive after each step.
 
 In the same steps, Talk itself has to send, edit and react to messages and start and end a call. Two official clients in real browsers have to hear each other before the installation, after it and after the removal, direct and with the High Performance Backend.
 

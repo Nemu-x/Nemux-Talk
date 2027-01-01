@@ -78,6 +78,8 @@ export interface NotificationData {
   call?: boolean
   /** Unix seconds */
   expires?: number
+  /** Whom it is for. Somebody else can sign in to the same browser while it is still shown. */
+  owner?: string
 }
 /** A ringing notification that the server could not take back, because the device was offline. */
 export const isOver = (data: NotificationData | null | undefined, now = Date.now()): boolean =>
@@ -175,7 +177,14 @@ export function buildNotification(
       ...(/^\/(?!\/)/.test(preferences.icon) ? { icon: preferences.icon } : {}),
       ...(event.at ? { timestamp: event.at * 1000 } : {}),
       requireInteraction: rings,
-      data: { id: event.id, room: event.room, call: rings, expires: event.expires, url: deepLink(event) },
+      data: {
+        id: event.id,
+        room: event.room,
+        call: rings,
+        expires: event.expires,
+        owner: preferences.owner,
+        url: deepLink(event),
+      },
       ...(rings
         ? {
             actions: [
@@ -183,7 +192,7 @@ export function buildNotification(
               { action: 'dismiss', title: words.dismiss },
             ],
           }
-        : event.room && READABLE.includes(kind)
+        : preferences.markRead && event.room && READABLE.includes(kind)
           ? { actions: [{ action: 'read', title: words.read }] }
           : {}),
     },

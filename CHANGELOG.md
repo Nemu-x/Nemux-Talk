@@ -15,7 +15,7 @@ Alpha 2 has worked on a real server, with calls, sound and notifications on desk
 - Density, roundness of messages, size of pictures, grouping, pattern behind conversations, reset
 - Six sound profiles with ten sounds each, three volumes, previews and mute. All sounds are new
 - For administrators: default theme, suggested accent colours, previews for desktop and phone
-- "Mark as read" in notifications, and the icon of the organisation
+- The icon of the organisation in notifications. A button "Mark as read", for people who switch it on
 - In a call: microphone, camera and loudspeaker, full screen, hints about a lost or weak connection
 - Emoji in groups, a list of conversations with adjustable width, Alt and the arrow keys between conversations
 
@@ -33,6 +33,7 @@ Alpha 2 has worked on a real server, with calls, sound and notifications on desk
 - Notifications of calls that were over could stay
 - A conversation could open a little above its end
 - A conversation that had just been read could be shown as unread again
+- An error page for up to a minute after an update. Nothing has to be restarted
 - Text with too little contrast on some accent colours
 
 

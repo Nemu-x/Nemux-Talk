@@ -209,6 +209,8 @@
   "settings.push.preview": "Показывать текст сообщений",
   "settings.push.sound": "Звук",
   "settings.push.group": "Одно уведомление на разговор",
+  "settings.push.markRead": "Кнопка «Прочитано»",
+  "settings.push.markRead.hint": "Отмечает переписку прочитанной, не открывая её. Система может показывать кнопку и на заблокированном экране.",
   "settings.push.state.unsupported": "Недоступно",
   "settings.push.state.denied": "Заблокировано в браузере",
   "settings.push.state.off": "Выключено",

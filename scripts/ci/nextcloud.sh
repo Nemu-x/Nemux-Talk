@@ -11,6 +11,7 @@
 #   scripts/ci/nextcloud.sh folder                         move Nextcloud to /cloud, without pretty URLs
 #   scripts/ci/nextcloud.sh container                      the client from the container, without the app
 #   scripts/ci/nextcloud.sh install <archive>              install or update the app
+#     With NEMUX_NO_RELOAD=1 PHP keeps the old files in its cache until it notices by itself.
 #   scripts/ci/nextcloud.sh logs <folder>
 set -euo pipefail
 
@@ -53,9 +54,11 @@ install_app() {
     if [ -d custom_apps/nemux_talk ]; then mv custom_apps/nemux_talk /tmp/new/old; fi
     mv custom_apps/.nemux_talk-new custom_apps/nemux_talk' <"$1"
   occ upgrade >/dev/null || true
-  # PHP looks for changed files only once a minute.
-  docker exec nemux-nextcloud sh -c 'if command -v apache2ctl >/dev/null; then apache2ctl graceful; else kill -USR2 1; fi'
-  wait_for nemux-nextcloud curl -sf http://localhost/status.php
+  # PHP looks for changed files only once a minute. The update has to work without this as well.
+  if [ -z "${NEMUX_NO_RELOAD:-}" ]; then
+    docker exec nemux-nextcloud sh -c 'if command -v apache2ctl >/dev/null; then apache2ctl graceful; else kill -USR2 1; fi'
+    wait_for nemux-nextcloud curl -sf http://localhost/status.php
+  fi
   # Enabling it again would lift a limit to groups.
   case "$(occ config:app:get nemux_talk enabled || true)" in '' | no) occ app:enable nemux_talk ;; esac
   occ config:app:set nemux_talk push_hosts --value localhost:8443
