@@ -32,6 +32,7 @@ Alpha 2 has worked on a real server, with calls, sound and notifications on desk
 - Wrong colours for a moment at the start
 - Notifications of calls that were over could stay
 - A conversation could open a little above its end
+- A conversation that had just been read could be shown as unread again
 - Text with too little contrast on some accent colours
 
 
