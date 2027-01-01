@@ -173,8 +173,8 @@ $texts = [
 <?php foreach (['light' => $l->t('Light'), 'dark' => $l->t('Dark')] as $theme => $label): ?>
 					<figure class="preview" data-theme="<?php p($theme); ?>">
 						<div class="bar"><img src="<?php p($_['images']['logo']); ?>" alt="" data-image="logo"><b data-show="name"></b></div>
-						<p class="bubble"><?php p($l->t('Hello!')); ?></p>
-						<p class="bubble own"><?php p($l->t('Hello! Shall we talk?')); ?></p>
+						<p class="line"><?php p($l->t('Hello!')); ?></p>
+						<p class="line own"><?php p($l->t('Hello! Shall we talk?')); ?></p>
 						<p class="welcome"><b data-show="welcomeTitle"></b><span data-show="welcomeText"></span></p>
 						<span class="button"><?php p($l->t('Call')); ?></span>
 						<figcaption><?php p($label); ?></figcaption>

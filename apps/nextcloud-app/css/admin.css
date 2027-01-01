@@ -56,6 +56,10 @@
   flex: 1;
   min-width: 0;
 }
+#nemux-talk-admin input[type='color'] {
+  width: 72px;
+  padding: 4px;
+}
 #nemux-talk-admin .previews {
   display: flex;
   flex-wrap: wrap;
@@ -93,7 +97,7 @@
 #nemux-talk-admin .preview span {
   overflow-wrap: anywhere;
 }
-#nemux-talk-admin .preview .bubble {
+#nemux-talk-admin .preview .line {
   width: fit-content;
   margin: 6px 0;
   padding: 6px 10px;

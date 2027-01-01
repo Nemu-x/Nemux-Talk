@@ -16,6 +16,16 @@ const RELAY = process.env.NEMUX_RELAY_ONLY === '1'
 
 let alice: Client
 test.beforeEach(endCalls)
+
+/** For people to look at, on a desktop and in the size of a phone. */
+async function picture(page: Page, name: string): Promise<void> {
+  const desktop = page.viewportSize()!
+  await page.screenshot({ path: `build/screenshots/${name}-desktop.png` })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.screenshot({ path: `build/screenshots/${name}-phone.png` })
+  await page.setViewportSize(desktop)
+}
+
 test.beforeAll(async () => {
   alice = await Client.login('alice')
 })
@@ -49,11 +59,13 @@ test('connects two people with sound and picture', async ({ browser }) => {
   await callee.getByTestId('toggle-video').click()
   await expectMedia(caller, ['video'])
 
+  await picture(caller, 'call')
   // The one who stays is told, and nothing of the call goes on in secret.
   await callee.getByTestId('leave-call').click()
   await expect(callee.getByTestId('call')).toHaveCount(0)
   await expect(caller.getByTestId('call-ended')).toHaveAttribute('data-reason', 'ended')
   await expect(caller.getByTestId('call')).toHaveCount(0)
+  await caller.screenshot({ path: 'build/screenshots/call-ended.png' })
   await expect(caller.getByTestId('call-ended')).toHaveCount(0)
   expect(await openTracks(caller)).toBe(0)
   await close(caller, callee)
@@ -176,6 +188,7 @@ test('stops ringing when the caller gives up, and can be declined', async ({ bro
   const incoming = callee.getByTestId('incoming-call')
   await expect(incoming).toBeVisible({ timeout: 45_000 })
   await expect(incoming).toBeFocused()
+  await picture(callee, 'incoming')
   await caller.getByTestId('leave-call').click()
   await expect(incoming).toHaveCount(0)
   await expect(callee.locator('.toast')).toContainText('Missed call')

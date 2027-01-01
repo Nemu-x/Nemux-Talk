@@ -113,6 +113,7 @@ test('the administrator sees the state and changes the branding', async ({ page 
   await expect(admin.locator('[data-report=checks] dd').first()).toHaveAttribute('data-state', 'ok')
   await expect(admin.locator('[data-report=versions]')).toContainText('34.')
 
+  await page.screenshot({ path: 'build/screenshots/admin-overview.png' })
   await admin.locator('[name=name]').fill('Example Chat')
   await admin.locator('[name=primaryColor]').fill('#ffe600')
   await expect(admin.locator('.preview b').first()).toHaveText('Example Chat')

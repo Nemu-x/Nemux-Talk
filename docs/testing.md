@@ -49,7 +49,7 @@ The Android, iOS and desktop clients of Talk have not been tested against Nemux 
 
 ## Pictures
 
-Every E2E run keeps pictures of the interface for two weeks: open the run, then the artifact `screenshots`. They are for people to look at and are not compared automatically.
+Every E2E run keeps pictures of the interface for two weeks: open the run, then the artifacts `screenshots-…`. They are for people to look at and are not compared automatically.
 
 ## On your machine
 
