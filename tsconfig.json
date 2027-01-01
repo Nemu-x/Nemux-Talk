@@ -1,0 +1,26 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noImplicitOverride": true,
+    "noFallthroughCasesInSwitch": true,
+    "isolatedModules": true,
+    "resolveJsonModule": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "types": ["node", "vite/client"],
+    "paths": {
+      "@nemux/shared": ["./packages/shared/src/index.ts"],
+      "@nemux/auth": ["./packages/auth/src/index.ts"],
+      "@nemux/talk-api": ["./packages/talk-api/src/index.ts"],
+      "@nemux/signaling": ["./packages/signaling/src/index.ts"],
+      "@nemux/call-engine": ["./packages/call-engine/src/index.ts"],
+      "@nemux/notifications": ["./packages/notifications/src/index.ts"]
+    }
+  },
+  "include": ["apps/web", "packages", "tests", "*.config.ts", "aliases.ts"]
+}

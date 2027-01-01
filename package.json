@@ -1,0 +1,49 @@
+{
+  "name": "nemux-talk",
+  "version": "0.1.0-alpha.1",
+  "private": true,
+  "description": "A modern, privacy-first, self-hosted PWA messenger powered by Nextcloud Talk.",
+  "license": "AGPL-3.0-or-later",
+  "type": "module",
+  "engines": { "node": ">=24.0.0" },
+  "scripts": {
+    "build": "vite build -c apps/web/vite.config.ts && vite build -c apps/web/vite.sw.config.ts",
+    "typecheck": "vue-tsc --noEmit -p tsconfig.json",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "vitest run --coverage",
+    "test:performance": "vitest run -c vitest.performance.config.ts",
+    "test:integration": "vitest run -c vitest.integration.config.ts",
+    "test:e2e": "playwright test",
+    "size": "node scripts/check-bundle-size.mjs",
+    "package:app": "node scripts/package-app.mjs"
+  },
+  "dependencies": {
+    "@lucide/vue": "1.98.0",
+    "markdown-it": "15.3.0",
+    "pinia": "4.1.1",
+    "vue": "3.5.49",
+    "vue-router": "5.7.7"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@playwright/test": "1.66.1",
+    "@types/markdown-it": "14.2.0",
+    "@types/node": "24.10.1",
+    "@vitejs/plugin-vue": "6.1.2",
+    "@vitest/coverage-v8": "5.1.2",
+    "@vue/test-utils": "2.6.0",
+    "eslint": "10.17.0",
+    "eslint-config-prettier": "10.3.0",
+    "eslint-plugin-vue": "10.14.0",
+    "globals": "17.15.1",
+    "jsdom": "31.3.0",
+    "prettier": "3.10.3",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.79.0",
+    "vite": "8.4.6",
+    "vitest": "5.1.2",
+    "vue-tsc": "3.4.5"
+  }
+}
