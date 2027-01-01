@@ -18,8 +18,6 @@ test('leads through the login of Nextcloud back to the conversation', async ({ p
   await expect(page).toHaveURL(new RegExp(`/app/chat/${token}$`))
   await expect(page.getByTestId('chat-title')).toContainText('Bob Example')
   await expect(page.locator('#header'), 'no frame of Nextcloud').toHaveCount(0)
-  // Otherwise the request starts a new session, which can replace the one of the person.
-  await expect(page.locator('link[rel=manifest]')).toHaveAttribute('crossorigin', 'use-credentials')
   // A chat uses the whole screen of a phone.
   await expect(page.getByRole('navigation').first()).toBeVisible({ visible: !isMobile })
 })
@@ -82,6 +80,16 @@ test('fits every screen', async ({ page }) => {
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
     )
     expect(overflow, path).toBeLessThanOrEqual(0)
+  }
+})
+
+test('stays signed in over many page loads', async ({ page }) => {
+  await signIn(page, 'alice')
+  // The browser asks for the worker and the manifest again while the next page is loading.
+  for (let index = 0; index < 25; index++) {
+    await page.goto(`${APP}app/${index % 2 ? 'calls' : 'contacts'}`)
+    await expect(page.locator('main'), `page ${index}`).toBeVisible()
+    await page.waitForTimeout(index * 20)
   }
 })
 

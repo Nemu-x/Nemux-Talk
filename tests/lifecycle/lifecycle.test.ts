@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process'
 import { cpSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { afterAll, beforeAll, expect, it } from 'vitest'
-import { APP, Client, occ, sql } from '../support/nextcloud'
+import { APP, Client, occ, ORIGIN, sql } from '../support/nextcloud'
 import { type Device, PushReceiver } from '../support/push-receiver'
 import { snapshot } from '../support/snapshot'
 
@@ -70,6 +70,12 @@ it('limits its worker and its manifest to its own path', async () => {
   const manifest = await (await alice.fetch(`${APP}app.webmanifest`)).json()
   expect(manifest).toMatchObject({ scope: APP, id: APP })
   expect(manifest.start_url).toContain(manifest.scope)
+  // A new session in an answer could replace the one that the person is signed in with.
+  for (const file of ['worker.js', 'app.webmanifest']) {
+    const response = await fetch(ORIGIN + APP + file, { headers: { connection: 'close' } })
+    expect(response.status).toBe(200)
+    expect(response.headers.getSetCookie(), file).toEqual([])
+  }
   for (const icon of manifest.icons) expect((await alice.fetch(icon.src)).status).toBe(200)
 })
 

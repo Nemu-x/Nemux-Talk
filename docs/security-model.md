@@ -19,6 +19,7 @@ The session, messages and files, the address book, camera and microphone, and th
 
 Nextcloud shows its own login page, with whatever is set up there. Nemux Talk never sees a password and stores no token. The cookie is `HttpOnly`. Every request carries the CSRF token of Nextcloud.
 
+- The worker, the manifest and the icons never start a session. Browsers may load them without cookies, and a new session in the answer could replace the real one.
 - Session over: the next request answers `401`, and the login page opens.
 - Signing out: push subscription, drafts and settings of this person are deleted from the browser, then Nextcloud ends the session.
 - Another person signs in to the same browser: nothing of the first one is used, and the push subscription is removed.

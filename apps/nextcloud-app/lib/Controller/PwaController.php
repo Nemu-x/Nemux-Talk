@@ -43,6 +43,7 @@ class PwaController extends Controller {
 	#[NoCSRFRequired]
 	#[FrontpageRoute(verb: 'GET', url: '/app.webmanifest')]
 	public function manifest(): DataDisplayResponse {
+		$this->startNoSession();
 		$brand = $this->branding->values();
 		$base = $this->base();
 		$icon = fn (string $name, int $size, string $purpose): array => [
@@ -87,6 +88,7 @@ class PwaController extends Controller {
 	#[NoCSRFRequired]
 	#[FrontpageRoute(verb: 'GET', url: '/worker.js')]
 	public function worker(): DataDisplayResponse {
+		$this->startNoSession();
 		$response = new DataDisplayResponse(
 			(string)file_get_contents(__DIR__ . '/../../web/worker.js'),
 			Http::STATUS_OK,
@@ -106,6 +108,7 @@ class PwaController extends Controller {
 	#[NoCSRFRequired]
 	#[FrontpageRoute(verb: 'GET', url: '/icons/{name}', requirements: ['name' => '[a-z0-9-]+\.png'])]
 	public function icon(string $name): Response {
+		$this->startNoSession();
 		$file = $this->branding->logo($name);
 		if ($file === null) {
 			return new NotFoundResponse();
@@ -113,6 +116,17 @@ class PwaController extends Controller {
 		$response = new FileDisplayResponse($file, Http::STATUS_OK, ['Content-Type' => 'image/png']);
 		$response->cacheFor(7 * 24 * 3600, true);
 		return $response;
+	}
+
+	/**
+	 * Browsers load these files without cookies at times; Safari does it when it looks for a
+	 * new worker. Nextcloud then answers with a new session, and Safari puts it in the place
+	 * of the one the person is signed in with.
+	 */
+	private function startNoSession(): void {
+		if ($this->request->getCookie((string)session_name()) === null && $this->request->getCookie('nc_token') === null) {
+			header_remove('Set-Cookie');
+		}
 	}
 
 	private function base(): string {
