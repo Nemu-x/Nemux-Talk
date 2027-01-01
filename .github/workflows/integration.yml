@@ -23,11 +23,14 @@ jobs:
           - { name: integration, suite: integration }
           - { name: integration on PHP-FPM, suite: integration, fpm: '1' }
           - { name: integration on MySQL, suite: integration, db: mysql }
+          - { name: integration on Nextcloud 33, suite: integration, nextcloud: '33' }
           - { name: lifecycle, suite: lifecycle }
           - { name: lifecycle on MySQL, suite: lifecycle, db: mysql }
+          - { name: lifecycle on Nextcloud 33, suite: lifecycle, nextcloud: '33' }
     env:
       NEMUX_DB: ${{ matrix.db }}
       NEMUX_FPM: ${{ matrix.fpm }}
+      NEMUX_NEXTCLOUD: ${{ matrix.nextcloud }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

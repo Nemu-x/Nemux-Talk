@@ -1,6 +1,6 @@
 import { ApiError } from '@nemux/talk-api'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { Client, ORIGIN } from '../support/nextcloud'
+import { Client, NEXTCLOUD, ORIGIN } from '../support/nextcloud'
 
 let alice: Client
 let bob: Client
@@ -23,7 +23,7 @@ describe('session', () => {
   it('knows the signed-in user and the server', async () => {
     expect(await alice.api.currentUser()).toEqual({ id: 'alice', displayName: 'Alice Example' })
     const { raw } = await alice.api.capabilities()
-    expect(raw.version).toMatch(/^34\./)
+    expect(raw.version).toMatch(new RegExp(`^${NEXTCLOUD}\\.`))
     expect(raw.talk?.features).toContain('chat-v2')
     expect(raw.push).toBe(1)
   })

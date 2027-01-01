@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { afterAll, beforeAll, expect, it } from 'vitest'
-import { APP, Client, occ, ORIGIN, sql } from '../support/nextcloud'
+import { APP, Client, NEXTCLOUD, occ, ORIGIN, sql } from '../support/nextcloud'
 import { type Device, PushReceiver } from '../support/push-receiver'
 import { snapshot } from '../support/snapshot'
 
@@ -14,6 +14,9 @@ const OLD = {
   url: 'https://github.com/Nemu-x/Nemux-Talk/releases/download/v0.1.0-alpha.1',
   file: 'build/old/nemux_talk.tar.gz',
 }
+/** Alpha 1 was for Nextcloud 34 only. Elsewhere the new version is installed from the start. */
+const UPDATES = NEXTCLOUD === '34'
+const FIRST = UPDATES ? OLD.file : ARCHIVE
 const STOCK = '/apps/notifications/api/v2/webpush'
 const install = (archive: string) =>
   execFileSync('scripts/ci/nextcloud.sh', ['install', archive], { stdio: 'inherit' })
@@ -21,6 +24,7 @@ const install = (archive: string) =>
 let receiver: PushReceiver
 let alice: Client
 let bob: Client
+let carol: Client
 let stock: Device
 let device: Device
 let token: string
@@ -31,9 +35,29 @@ async function stockStillWorks(text: string): Promise<void> {
   expect((await stock.take()).payload).toMatchObject({ app: 'spreed', type: 'chat' })
 }
 
+/** What people do in Talk, through its own API. Carol has no device, so nothing is pushed. */
+async function talkStillWorks(): Promise<void> {
+  const room = await alice.api.createGroup('Talk itself')
+  await alice.api.addParticipant(room.token, 'carol', 'users')
+  const sent = await alice.send(room.token, 'Hello')
+  await carol.api.setReaction(room.token, sent.id, '👍', true)
+  await alice.api.edit(room.token, sent.id, 'Hello again')
+  const { messages } = await carol.api.history(room.token, { limit: 20, includeLast: true })
+  expect(messages.find((item) => item.id === sent.id)).toMatchObject({
+    message: 'Hello again',
+    reactions: { '👍': 1 },
+  })
+  await alice.api.joinRoom(room.token)
+  await alice.api.joinCall(room.token, 3)
+  expect((await carol.api.room(room.token)).hasCall).toBe(true)
+  await alice.api.leaveCall(room.token)
+  await alice.api.leaveRoom(room.token)
+  expect((await carol.api.room(room.token)).hasCall).toBe(false)
+}
+
 beforeAll(async () => {
   receiver = await new PushReceiver().start()
-  ;[alice, bob] = await Promise.all([Client.login('alice'), Client.login('bob')])
+  ;[alice, bob, carol] = await Promise.all(['alice', 'bob', 'carol'].map((user) => Client.login(user)))
   token = (await alice.api.createOneToOne('bob')).token
   stock = receiver.device()
   const body = {
@@ -46,6 +70,7 @@ beforeAll(async () => {
   const { activationToken } = (await stock.take()).payload
   await bob.http.ocs('POST', `${STOCK}/activate`, { body: { activationToken } })
   await stockStillWorks('Before the installation')
+  await talkStillWorks()
   before = await snapshot()
 
   const download = async (name: string) =>
@@ -65,10 +90,12 @@ it('has the files of other apps to compare with', () => {
 })
 
 it('changes nothing else when it is installed', async () => {
-  install(OLD.file)
-  expect(occ('config:app:get', 'nemux_talk', 'installed_version')).toBe(OLD.version)
+  install(FIRST)
+  const version = occ('config:app:get', 'nemux_talk', 'installed_version')
+  if (UPDATES) expect(version).toBe(OLD.version)
   expect(await snapshot()).toEqual(before)
   await stockStillWorks('After the installation')
+  await talkStillWorks()
 })
 
 it('limits its worker and its manifest to its own path', async () => {
@@ -87,12 +114,19 @@ it('limits its worker and its manifest to its own path', async () => {
   for (const icon of manifest.icons) expect((await alice.fetch(icon.src)).status).toBe(200)
 })
 
-it('keeps its data and everything else when it is updated', async () => {
+it('takes a device and a branding', async () => {
   device = receiver.device()
   await bob.http.ocs('POST', '/apps/nemux_talk/api/v1/push', {
     body: { endpoint: device.endpoint, ...device.keys },
   })
   const { payload } = await device.take()
+  await bob.http.ocs('POST', '/apps/nemux_talk/api/v1/push/activate', { body: { token: payload.token } })
+  occ('config:app:set', 'nemux_talk', 'name', '--value', 'Example Chat')
+  await stockStillWorks('With a device')
+  expect((await device.take()).payload).toMatchObject({ t: 'message', body: 'With a device' })
+})
+
+it.skipIf(!UPDATES)('keeps its data and everything else when it is updated', async () => {
   const admin = await Client.login('admin')
   const headers = { requesttoken: await admin.session.refreshToken() }
   const body = new FormData()
@@ -112,9 +146,18 @@ it('keeps its data and everything else when it is updated', async () => {
   expect(old).toMatchObject({ name: 'Example Chat', theme_color: '#aa3300' })
   const key = sql("SELECT configvalue FROM oc_appconfig WHERE configkey = 'push_private_key'")
 
-  await bob.http.ocs('POST', '/apps/nemux_talk/api/v1/push/activate', { body: { token: payload.token } })
+  // Settings of the administrator that only the command line can change.
+  occ('config:app:set', 'nemux_talk', 'push_delivery', '--value', 'auto')
+  const settings = () =>
+    sql(
+      "SELECT configkey, configvalue FROM oc_appconfig WHERE appid = 'nemux_talk' AND configkey NOT IN ('installed_version', 'types') ORDER BY 1",
+    )
+  const devices = () => sql('SELECT * FROM oc_nemux_push_subs')
+  const [oldSettings, oldDevices] = [settings(), devices()]
 
   install(ARCHIVE)
+  expect(settings()).toBe(oldSettings)
+  expect(devices(), 'every column of the subscription').toBe(oldDevices)
   expect(occ('config:app:get', 'nemux_talk', 'installed_version')).not.toBe(OLD.version)
   expect(sql("SELECT configvalue FROM oc_appconfig WHERE configkey = 'push_private_key'")).toBe(key)
   // The same id, or the browser would take it for another app, and with the same icons.
@@ -124,6 +167,7 @@ it('keeps its data and everything else when it is updated', async () => {
   expect(sql('SELECT count(*) FROM oc_nemux_push_stats')).toMatch(/^\d+$/)
   expect(await snapshot()).toEqual(before)
   await stockStillWorks('After the update')
+  await talkStillWorks()
   expect((await device.take()).payload).toMatchObject({ t: 'message', body: 'After the update' })
 })
 
@@ -140,6 +184,11 @@ it('can be limited to a group', async () => {
   const count = device.received.length
   await stockStillWorks('From somebody outside of the group')
   await expect.poll(() => device.received.length, { timeout: 8000 }).toBe(count + 1)
+  // Bob leaves the group. The device is still known, and nothing may reach it any more.
+  occ('group:removeuser', 'pilot', 'bob')
+  await expect.poll(() => status(bob), { timeout: 8000, interval: 250 }).not.toBe(200)
+  await stockStillWorks('After leaving the group')
+  expect(await device.unseen()).toBe(1)
   occ('app:disable', 'nemux_talk')
   occ('app:enable', 'nemux_talk')
   await expect.poll(() => status(alice), { timeout: 8000, interval: 250 }).toBe(200)
@@ -159,9 +208,22 @@ it('leaves no personal data and nothing else behind when it is removed', async (
   ).toBe('0')
   expect(await snapshot()).toEqual(before)
   await stockStillWorks('After the removal')
+  await talkStillWorks()
   // Nextcloud remembers the routes of a removed app for three seconds.
   const status = async () => (await alice.fetch(`${APP}worker.js`)).status
   await expect.poll(status, { timeout: 8000, interval: 250 }).toBe(404)
+})
+
+it.skipIf(!UPDATES)('lets alpha 1 come back, as the instructions say', async () => {
+  install(OLD.file)
+  expect(occ('config:app:get', 'nemux_talk', 'installed_version')).toBe(OLD.version)
+  const open = async () => (await bob.fetch(`${APP}app/chats`, { redirect: 'manual' })).status
+  await expect.poll(open, { timeout: 8000, interval: 250 }).toBe(200)
+  expect((await bob.http.ocs('GET', '/apps/nemux_talk/api/v1/push')).status).toBe(200)
+  expect(await (await bob.fetch(`${APP}app.webmanifest`)).json()).toMatchObject({ name: 'Example Chat' })
+  await stockStillWorks('With alpha 1 again')
+  await talkStillWorks()
+  expect(await snapshot()).toEqual(before)
 })
 
 it('can be installed again', async () => {

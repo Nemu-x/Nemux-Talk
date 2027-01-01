@@ -46,6 +46,11 @@ jobs:
         run: npm run size
       - name: App archive
         run: npm run package:app
+      - name: Content of the archive
+        run: |
+          node scripts/check-archive.mjs build/nemux_talk.tar.gz
+          docker run --rm -v "$PWD/build/nemux_talk:/files/app:ro" -v "$PWD/dist/web:/files/web:ro" \
+            ghcr.io/gitleaks/gitleaks:v8.30.1 dir /files --redact --no-banner --verbose
       - name: Signing, with a certificate that is made up here
         run: |
           openssl req -x509 -newkey rsa:4096 -nodes -days 1 -subj /CN=nemux_talk -keyout "$RUNNER_TEMP/k" -out "$RUNNER_TEMP/c" 2>/dev/null

@@ -121,6 +121,38 @@ describe('subscription', () => {
     expect((await bob.http.ocs<{ devices: number }>('GET', PUSH)).data.devices).toBe(0)
   })
 
+  it('belongs to the session, whatever the request says', async () => {
+    const device = receiver.device()
+    await register(bob, device, { uid: 'alice', userId: 'alice', user: 'alice' })
+    expect(sql('SELECT uid FROM oc_nemux_push_subs')).toBe('bob')
+  })
+
+  it('needs a session, and refuses a request that another website could send', async () => {
+    const device = receiver.device()
+    const init = {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ endpoint: device.endpoint, ...device.keys }),
+    }
+    expect([401, 403, 412]).toContain((await bob.fetch(`/ocs/v2.php${PUSH}`, init)).status)
+    const headers = { ...init.headers, 'OCS-APIRequest': 'true' }
+    expect((await new Client().fetch(`/ocs/v2.php${PUSH}`, { ...init, headers })).status).toBe(401)
+    expect(sql('SELECT count(*) FROM oc_nemux_push_subs')).toBe('0')
+    expect(device.requests).toBe(0)
+  })
+
+  it('gets nothing for an account that was switched off', async () => {
+    const device = await activeDevice(bob)
+    occ('user:disable', 'bob')
+    try {
+      await alice.send(direct, 'To a disabled account')
+      expect(await device.unseen()).toBe(0)
+    } finally {
+      occ('user:enable', 'bob')
+      bob = await Client.login('bob')
+    }
+  })
+
   it('can be tested', async () => {
     const device = await activeDevice(bob)
     const { data } = await bob.http.ocs<{ id: string }>('POST', `${PUSH}/test`, {

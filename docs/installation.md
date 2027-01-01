@@ -2,7 +2,7 @@
 
 ## Requirements
 
-- Nextcloud 34 with Talk 24 and PHP 8.2 or newer, with `gd` and `openssl`
+- Nextcloud 34 with Talk 24, or Nextcloud 33 with Talk 23, and PHP 8.2 or newer, with `gd` and `openssl`
 - HTTPS
 - For notifications: [access to the push services](admin/notifications.md#requirements) and background jobs with cron
 - For calls with more than a few people: the High Performance Backend. For calls across networks: a TURN server. Nemux Talk uses the ones that are set up for Talk.
@@ -25,7 +25,7 @@ To offer it to some groups only, add `--groups testers` to the last command. Mem
 
 ## Update
 
-Keep the old archive for a rollback, and make a backup of the database like before every update.
+Do not disable the app for the update: that deletes the push subscriptions. Keep the old archive for a rollback, and make a backup of the database like before every update.
 
 ```sh
 cd /path/to/nextcloud/custom_apps

@@ -18,6 +18,8 @@ const docker = (...args: string[]) =>
 export const occ = (...args: string[]) =>
   docker('-u', 'www-data', 'nemux-nextcloud', 'php', 'occ', '--no-interaction', ...args)
 export const shell = (command: string) => docker('nemux-nextcloud', 'sh', '-c', command)
+/** Main version of the server in this run, see scripts/ci/nextcloud.sh. */
+export const NEXTCLOUD = process.env.NEMUX_NEXTCLOUD || '34'
 /** The same database as in scripts/ci/nextcloud.sh. */
 export const MYSQL = process.env.NEMUX_DB === 'mysql'
 export const sql = (query: string) =>

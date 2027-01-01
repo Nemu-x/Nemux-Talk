@@ -65,6 +65,28 @@ describe('who may change something', () => {
     const stranger = await new Client().fetch(`${ADMIN}/${path}`, { method, redirect: 'manual' })
     expect(stranger.status).not.toBe(200)
   })
+
+  it('is not decided by being the administrator of a group', async () => {
+    occ('group:add', 'team')
+    occ('group:adduser', 'team', 'carol')
+    sql("INSERT INTO oc_group_admin (gid, uid) VALUES ('team', 'carol')")
+    const carol = await Client.login('carol')
+    for (const [method, path] of routes)
+      expect((await call(carol, method, path, method === 'POST' ? {} : undefined)).status, path).toBe(403)
+    // The settings exist for group administrators, but not with this section.
+    const page = await (await carol.fetch('/index.php/settings/admin/nemux_talk')).text()
+    expect(page).not.toContain('nemux-talk-admin')
+    occ('group:delete', 'team')
+  })
+
+  it('changed nothing while it was refused', async () => {
+    const { values } = (await call(admin, 'GET', 'export')).data
+    expect(values.name).toBe('Nemux Talk')
+    const attempt = { values: { name: 'Taken over' } }
+    await call(bob, 'POST', 'branding', attempt)
+    await call(admin, 'POST', 'branding', attempt, false)
+    expect((await call(admin, 'GET', 'export')).data.values).toEqual(values)
+  })
 })
 
 describe('branding', () => {
@@ -233,6 +255,14 @@ describe('the report', () => {
     for (const secret of [device.endpoint, device.keys.auth, 'localhost', 'alice', 'bob'])
       expect(text).not.toContain(secret)
     await admin.http.ocs('DELETE', '/apps/nemux_talk/api/v1/push', { body: { endpoint: device.endpoint } })
+  })
+
+  it('sends the test to the administrator who asks, and to nobody else', async () => {
+    const device = await register(bob)
+    const body = { userId: 'bob', uid: 'bob', endpoint: device.endpoint }
+    expect((await call(admin, 'POST', 'push-test', body)).data).toEqual({ devices: 0, sent: 0 })
+    expect(await device.unseen()).toBe(0)
+    await bob.http.ocs('DELETE', '/apps/nemux_talk/api/v1/push', { body: { endpoint: device.endpoint } })
   })
 
   it('knows when the background job ran', async () => {

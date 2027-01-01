@@ -25,7 +25,7 @@ Nemux Talk is a different client for the Talk app that already runs on your serv
 
 ## Requirements
 
-Nextcloud 34, Talk 24, PHP 8.2 or newer, HTTPS. For notifications the server must reach the push services of the browsers.
+Nextcloud 33 or 34 with its version of Talk, PHP 8.2 or newer, HTTPS. For notifications the server must reach the push services of the browsers.
 
 ## Installation
 

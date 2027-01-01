@@ -4,8 +4,8 @@ Every check runs in GitHub Actions. Each job starts its own temporary Nextcloud 
 
 | Workflow | What it does |
 | --- | --- |
-| [CI](../.github/workflows/ci.yml) | Repository rules, translations, format, lint, types, unit tests with coverage, build, size, app archive, signing with a made-up certificate, PHP syntax, App Store schema |
-| [Integration](../.github/workflows/integration.yml) | The real API client and the server part against Nextcloud and Talk, and the lifecycle of the app. Each on PostgreSQL 17 and MySQL 8.0 |
+| [CI](../.github/workflows/ci.yml) | Repository rules, translations, format, lint, types, unit tests with coverage, build, size, app archive and its content, signing with a made-up certificate, PHP syntax, App Store schema |
+| [Integration](../.github/workflows/integration.yml) | The real API client and the server part against Nextcloud and Talk, and the lifecycle of the app. Each on PostgreSQL 17 and MySQL 8.0, and on Nextcloud 33 |
 | [E2E](../.github/workflows/e2e.yml) | Chromium, Firefox, WebKit, phone sizes, calls, Nextcloud in a folder, the container behind Apache |
 | [Security](../.github/workflows/security.yml) | CodeQL, PHPStan, gitleaks, known vulnerabilities, licences, container scan |
 | [Performance](../.github/workflows/performance.yml) | 20,000 messages and 5,000 conversations in memory; a group of 200 devices next to 10,000 registered ones; a list of 300 conversations |
@@ -36,6 +36,8 @@ The push service of a browser cannot be used in CI. [`push-receiver.ts`](../test
 ## Other apps stay as they are
 
 `tests/lifecycle` starts without Nemux Talk and takes a [snapshot](../tests/support/snapshot.ts): every script and manifest that other apps serve (byte for byte), their push subscriptions, tables, settings, background jobs, all files outside of `custom_apps/nemux_talk`, and Nextcloud's own integrity check. Then it installs the published archive of alpha 1, sets a branding, registers a device and updates to the current version. After installing, updating, limiting to a group, disabling, removing and installing again, the snapshot has to be the same. The old subscription, the key, the icons and the identity of the installed app have to survive the update. Nextcloud's own push has to arrive after each step.
+
+In the same steps, Talk itself has to send, edit and react to messages and start and end a call. Two official clients in real browsers have to hear each other before the installation, after it and after the removal, direct and with the High Performance Backend.
 
 The browser test registers Nemux Talk next to the worker of Nextcloud's notifications. It compares the list of workers after switching notifications on, disabling and enabling the app, and signing out.
 

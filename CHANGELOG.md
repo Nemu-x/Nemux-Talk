@@ -27,6 +27,7 @@ Calls are the topic of this version, after the first test on a real server. Nobo
 - Branding: short name, separate logo and icon, start colour, default or fixed theme, welcome text, footer, legal notice, preview, reset, export and import
 - Ways back to Nextcloud and to the official Talk, with a question during a call
 - Russian translation of the administration page
+- Nextcloud 33 with Talk 23
 - CI on MySQL 8.0, update from the published alpha 1, calls between Chromium and Firefox, and measurement of the received sound
 
 ### Changed

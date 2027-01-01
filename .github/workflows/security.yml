@@ -34,8 +34,13 @@ jobs:
 
   # CodeQL does not know PHP.
   php:
+    name: php (Nextcloud ${{ matrix.nextcloud }})
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        nextcloud: ['33', '34']
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -48,7 +53,7 @@ jobs:
       - name: Static analysis against the public API of Nextcloud
         run: |
           mkdir -p build/phpstan
-          composer --working-dir=build/phpstan --no-interaction --quiet require nextcloud/ocp:dev-stable34 \
+          composer --working-dir=build/phpstan --no-interaction --quiet require nextcloud/ocp:dev-stable${{ matrix.nextcloud }} \
             phpstan/phpstan:^2 psr/log psr/http-message symfony/console doctrine/dbal:^3
           build/phpstan/vendor/bin/phpstan analyse -c phpstan.neon --no-progress --error-format=table \
             --autoload-file=build/phpstan/vendor/autoload.php

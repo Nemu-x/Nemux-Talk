@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { APP, signIn } from '../support/browser'
-import { Client, ROOT } from '../support/nextcloud'
+import { Client, NEXTCLOUD, ROOT } from '../support/nextcloud'
 
 /** Runs in every browser engine and in phone sizes. */
 let bob: Client
@@ -111,7 +111,7 @@ test('the administrator sees the state and changes the branding', async ({ page 
   await page.goto(`${ROOT}/index.php/settings/admin/nemux_talk`)
   const admin = page.locator('#nemux-talk-admin')
   await expect(admin.locator('[data-report=checks] dd').first()).toHaveAttribute('data-state', 'ok')
-  await expect(admin.locator('[data-report=versions]')).toContainText('34.')
+  await expect(admin.locator('[data-report=versions]')).toContainText(`${NEXTCLOUD}.`)
 
   await page.screenshot({ path: 'build/screenshots/admin-overview.png' })
   await admin.locator('[name=name]').fill('Example Chat')

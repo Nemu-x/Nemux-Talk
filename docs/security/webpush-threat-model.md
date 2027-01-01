@@ -26,6 +26,7 @@ Push messages are encrypted between server and browser. This is not end-to-end e
 | A lost phone | Revoking the session in the security settings of Nextcloud ends the notifications. So does a new password. |
 | Text on the lock screen | Previews can be turned off per device. The server then leaves the text out instead of hiding it later. Sensitive conversations never have a text; Talk decides that. |
 | A person was removed from a conversation | Talk checks membership when the text is made, for every attempt. |
+| An account was switched off, or may not use the app any more | Checked for every message when it is sent. |
 | The key of the server leaks | Stored encrypted, not in logs or in `occ config:list`. With the key somebody could only send messages that no browser can decrypt. `occ nemux_talk:push:rotate-keys` replaces it. |
 | Flooding | Limits per account: 30 registrations in 10 minutes, 10 tests in 5 minutes, 20 devices. Five attempts per message, 20 requests at once. |
 | A push service is down or slow | Sending happens after the response, with time limits. Failed hosts get a pause. |
@@ -38,5 +39,5 @@ Logs contain the name of the push service, the status and the type of an error. 
 ## What remains
 
 - Push services learn that a browser receives something from this server, and when.
-- The session id of a browser is read through an internal class of Nextcloud, as the Notifications app does, because there is no public one. If that stopped working, revoking a session would no longer end the notifications by itself. Signing out, a new password and the limit of 60 days would still work.
+- A session that just runs out does not end the notifications, because Nextcloud tells nobody. They end with signing out, revoking the session, a new password, or 60 days without opening the app.
 - An administrator who extends `push_hosts` allows requests to that host for every account.

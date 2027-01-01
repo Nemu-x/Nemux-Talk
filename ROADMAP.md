@@ -17,7 +17,7 @@ Status words: **done** means used with a real server, visible in the app and cov
 
 Done: calls end with the other person, states of a call, sounds, page for incoming calls, settings and diagnostics, administration page, switches, [branding](docs/admin/branding.md) with import and export, MySQL in CI, update from alpha 1 in CI.
 
-Open: confirmation on real devices, see the [checklist](docs/testing/manual-alpha2-checklist.md), and the [review by a person](docs/testing/review-alpha2.md).
+Open: confirmation on real devices, see the [checklist](docs/testing/manual-alpha2-checklist.md), and the open points of the [security review](docs/security/review-0.1.0-alpha.2.md).
 
 ### App Store
 

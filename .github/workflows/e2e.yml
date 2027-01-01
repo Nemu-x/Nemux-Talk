@@ -55,6 +55,30 @@ jobs:
               services: turn,
               relay: '1',
             }
+          - {
+              name: Nextcloud 33,
+              browsers: chromium,
+              run: --project=chromium app push files call recovery,
+              nextcloud: '33',
+            }
+          - {
+              name: calls with HPB on Nextcloud 33,
+              browsers: chromium,
+              run: --project=chromium call recovery,
+              services: hpb,
+              nextcloud: '33',
+            }
+          # Starts without Nemux Talk and installs it by itself.
+          - { name: official Talk, browsers: chromium, run: --project=chromium stock, clean: '1' }
+          - {
+              name: official Talk with HPB,
+              browsers: chromium,
+              run: --project=chromium stock,
+              services: hpb,
+              clean: '1',
+            }
+    env:
+      NEMUX_NEXTCLOUD: ${{ matrix.nextcloud }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -68,7 +92,7 @@ jobs:
       - run: npm run package:app
       - name: Start Nextcloud and install browsers
         run: |
-          scripts/ci/nextcloud.sh up build/nemux_talk.tar.gz &
+          scripts/ci/nextcloud.sh up ${{ !matrix.clean && 'build/nemux_talk.tar.gz' || '' }} &
           npx playwright install --with-deps ${{ matrix.browsers }}
           wait $!
       - name: Start more services

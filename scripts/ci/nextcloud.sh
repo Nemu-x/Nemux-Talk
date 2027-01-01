@@ -4,7 +4,8 @@
 #
 #   scripts/ci/nextcloud.sh up [build/nemux_talk.tar.gz]   Nextcloud, Talk, test users, the app
 #     With NEMUX_FPM=1 it runs on PHP-FPM and Nginx instead of Apache with mod_php,
-#     with NEMUX_DB=mysql on MySQL 8.0 instead of PostgreSQL.
+#     with NEMUX_DB=mysql on MySQL 8.0 instead of PostgreSQL,
+#     with NEMUX_NEXTCLOUD=33 on the version before the current one.
 #   scripts/ci/nextcloud.sh hpb                            signaling server and Janus
 #   scripts/ci/nextcloud.sh turn                           TURN server
 #   scripts/ci/nextcloud.sh folder                         move Nextcloud to /cloud, without pretty URLs
@@ -14,8 +15,9 @@
 set -euo pipefail
 
 if [ -n "${NEMUX_FPM:-}" ]; then variant=fpm; else variant=apache; fi
-NEXTCLOUD_IMAGE=${NEXTCLOUD_IMAGE:-nextcloud:34.0.7-$variant}
-TALK_VERSION=${TALK_VERSION:-24.0.11}
+if [ "${NEMUX_NEXTCLOUD:-34}" = 33 ]; then versions=(33.0.12 23.0.16); else versions=(34.0.7 24.0.11); fi
+NEXTCLOUD_IMAGE=${NEXTCLOUD_IMAGE:-nextcloud:${versions[0]}-$variant}
+TALK_VERSION=${TALK_VERSION:-${versions[1]}}
 WORK=${NEMUX_TEST_DIR:-build/test}
 PASSWORD=nemux-test-password-1
 SECRET=nemux-test-secret-0123456789abcdef
