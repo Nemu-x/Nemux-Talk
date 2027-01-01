@@ -51,6 +51,15 @@ test('a window whose session the server has dropped can call', async ({ browser 
   await close(caller, callee)
 })
 
+test('a call ends when the browser of the other person is gone', async ({ browser }) => {
+  const [caller, callee] = await windows(browser)
+  await call(caller, callee)
+  // Without its handlers for closing, like after a crash or an empty battery.
+  await caller.close()
+  await expect(callee.getByTestId('call-ended')).toHaveAttribute('data-reason', 'ended', { timeout: 75_000 })
+  await close(caller, callee)
+})
+
 test('a window that was open while the signaling server restarted can call', async ({ browser }) => {
   test.skip(!HPB, 'needs the High Performance Backend')
   const [caller, callee] = await windows(browser)

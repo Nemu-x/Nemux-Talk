@@ -59,6 +59,8 @@ Real browsers with generated pictures and beeps, real connections, a real backen
 | Muting gives silence, unmuting gives sound, another microphone | ✓ | ✓ | ✓ |
 | Network away for 8 seconds | ✓ | ✓ | ✓ |
 | Caller gives up, call is declined | ✓ | ✓ | ✓ |
+| The other window is closed during a call | ✓ | ✓ | ✓ |
+| The other browser is gone without a word | ✓ | ✓ | |
 | Session dropped by the server before calling | ✓ | ✓ | ✓ |
 | Signaling server restarts while the window is open | | ✓ | |
 | Media server restarts during a call | | ✓ | |

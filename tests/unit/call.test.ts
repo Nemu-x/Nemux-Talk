@@ -320,6 +320,18 @@ describe('a one-to-one call', () => {
     expect(ended).toHaveBeenCalledWith('ended')
   })
 
+  it('ends when the other browser has vanished while Talk still shows it', async () => {
+    backend.inCall.mockResolvedValue(['a', 'm'])
+    await call(true)
+    await meet()
+    FakeConnection.all.at(-1)!.become('disconnected')
+    await vi.advanceTimersByTimeAsync(6000)
+    expect(ended, 'the server still counts the other person').not.toHaveBeenCalled()
+    backend.inCall.mockResolvedValue(['m'])
+    await vi.advanceTimersByTimeAsync(6000)
+    expect(ended).toHaveBeenCalledWith('ended')
+  })
+
   it('ends for the one who answers too late', async () => {
     backend.inCall.mockResolvedValue(['m'])
     await call(false)

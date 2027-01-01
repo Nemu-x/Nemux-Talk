@@ -331,6 +331,6 @@ export class TalkApi {
   }
 
   async leaveCall(token: string, all = false): Promise<void> {
-    await this.http.ocs('DELETE', V4 + path`/call/${token}`, { query: { all } })
+    await this.http.ocs('DELETE', V4 + path`/call/${token}`, { query: { all }, keepalive: true })
   }
 }

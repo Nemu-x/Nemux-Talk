@@ -67,4 +67,4 @@ Nemux Talk remembered that it had joined and did not do so again. The call then 
 ## Limits
 
 - Talk has no message for "declined". The caller sees "ringing" until the time is up. Declining stops the ringing only on this device.
-- A page that is closed hard, for example by the system, cannot leave the call. Talk notices after its own timeout, and so does the other person.
+- A window that is closed leaves the call. A browser that crashes, or a phone without power, cannot do that. In a one-to-one call the other side then asks the server while the connection is down, and ends after 30 to 60 seconds. In a group the person disappears after the timeout of Talk.

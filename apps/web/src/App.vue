@@ -48,6 +48,7 @@ onMounted(async () => {
     rooms.start()
     useRealtime().start()
     call.watchIncoming()
+    call.leaveWithPage()
     useSounds().start()
     phase.value = 'ready'
     await push.start()

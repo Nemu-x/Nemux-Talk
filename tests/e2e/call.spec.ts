@@ -82,7 +82,8 @@ test('connects a group, also somebody who comes later', async ({ browser }) => {
     await open(browser, 'alice', `app/chat/${token}`),
     await open(browser, 'bob', `app/chat/${token}`),
   ]
-  for (const page of pages) await page.getByTestId('call-audio').click()
+  await pages[0]!.getByTestId('call-audio').click()
+  await pages[1]!.getByTestId('accept-call').click({ timeout: 45_000 })
   await expectMedia(pages[0]!, ['audio'])
   const late = await open(browser, 'carol', `app/chat/${token}`)
   await late.getByTestId('accept-call').click()
@@ -153,8 +154,11 @@ test('mutes, unmutes and changes the microphone', async ({ browser }) => {
   await expect.poll(() => microphone.locator('option').count()).toBeGreaterThan(1)
   await microphone.selectOption({ index: (await microphone.locator('option').count()) - 1 })
   await expectSound(callee)
-  await caller.close()
-  await expect(callee.getByTestId('call-ended')).toHaveAttribute('data-reason', 'ended', { timeout: 60_000 })
+
+  // Closing the window asks first, and then hangs up.
+  caller.once('dialog', (dialog) => void dialog.accept())
+  await caller.close({ runBeforeUnload: true })
+  await expect(callee.getByTestId('call-ended')).toHaveAttribute('data-reason', 'ended', { timeout: 20_000 })
   await close(caller, callee)
 })
 

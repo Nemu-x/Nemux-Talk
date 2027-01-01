@@ -35,6 +35,8 @@ export interface RequestOptions {
   /** Retries on 429/503 for idempotent requests. Defaults to 3 for GET and 0 otherwise. */
   retries?: number
   timeoutMs?: number
+  /** The request is finished even when the page is closed. */
+  keepalive?: boolean
 }
 
 export function encodeQuery(query: Query | undefined): string {
@@ -80,6 +82,7 @@ export class OcsClient extends Emitter<{ unauthorized: void }> {
           method,
           credentials: 'same-origin',
           cache: 'no-store',
+          keepalive: options.keepalive ?? false,
           signal: options.signal ? AbortSignal.any([options.signal, timeout]) : timeout,
           headers: {
             Accept: 'application/json',

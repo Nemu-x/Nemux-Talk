@@ -273,6 +273,11 @@ export const useCall = defineStore('call', () => {
     }, RING_CHECK_MS)
   }
 
+  /** Closing the window hangs up. Without this the others would wait for a timeout. */
+  function leaveWithPage(): void {
+    addEventListener('pagehide', () => void leave())
+  }
+
   /** A call rings once, and only if the user wants to be notified about calls there. */
   function watchIncoming(): void {
     const began = Date.now() / 1000
@@ -317,6 +322,6 @@ export const useCall = defineStore('call', () => {
     token, status, participants, local, startedAt, minimized, handRaised, incoming, silenced, finished, engine,
     active, room, lastError,
     join, leave, toggleAudio, toggleVideo, flipCamera, toggleScreen, toggleHand, switchDevice,
-    decline, silence, watchIncoming, openFromNotification, closeFinished, isVideo,
+    decline, silence, watchIncoming, leaveWithPage, openFromNotification, closeFinished, isVideo,
   } // prettier-ignore
 })

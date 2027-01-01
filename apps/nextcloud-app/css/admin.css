@@ -1,3 +1,7 @@
+/* Nextcloud styles headings, lists and paragraphs of settings pages in its own way. */
+#nemux-talk-admin h2 {
+  display: block;
+}
 #nemux-talk-admin nav a {
   margin-inline-end: 16px;
   text-decoration: underline;
@@ -21,8 +25,12 @@
   max-width: 560px;
   margin-bottom: 12px;
 }
+#nemux-talk-admin dt,
 #nemux-talk-admin dd {
+  width: auto;
   margin: 0;
+  padding: 4px 0;
+  text-align: start;
   overflow-wrap: anywhere;
 }
 #nemux-talk-admin dd[data-state='ok']::before {
@@ -40,7 +48,8 @@
 }
 #nemux-talk-admin legend,
 #nemux-talk-admin h3 {
-  margin-top: 8px;
+  margin: 12px 0 8px;
+  font-size: 1em;
   font-weight: bold;
 }
 #nemux-talk-admin fieldset label {
@@ -103,6 +112,8 @@
   padding: 6px 10px;
   border-radius: 12px;
   background: var(--bubble);
+  color: var(--text);
+  opacity: 1;
 }
 #nemux-talk-admin .preview .own {
   margin-inline-start: auto;

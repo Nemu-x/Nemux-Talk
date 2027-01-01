@@ -124,6 +124,7 @@ export class CallEngine extends Emitter<CallEvents> {
   private listed = false
   private leaving: object | null = null
   private repairs = 0
+  private absent = 0
   private rejoining = false
   /** Who was there before an own reconnect, so that nobody seems to come again. */
   private before = new Set<string>()
@@ -179,7 +180,7 @@ export class CallEngine extends Emitter<CallEvents> {
     ]
     this.online = true
     this.met = this.established = this.listed = false
-    this.repairs = 0
+    this.repairs = this.absent = 0
     this.before.clear()
     try {
       // A missing camera or microphone is not a reason to refuse the call.
@@ -341,7 +342,9 @@ export class CallEngine extends Emitter<CallEvents> {
    * replaced its stream. Nothing reports that, so the received and sent bytes are watched.
    */
   private async watch(): Promise<void> {
-    if (this.status !== 'connected' || this.rejoining) return
+    if (this.rejoining) return
+    if (this.status !== 'connected') return this.checkVanished()
+    this.absent = 0
     const own = this.signaling.sessionId
     for (const [id, peer] of [...this.peers]) {
       if (peer.kind !== 'video' || peer.pc.connectionState !== 'connected') continue
@@ -361,6 +364,21 @@ export class CallEngine extends Emitter<CallEvents> {
       if (now.unsent >= SILENT_CHECKS || !this.signaling.mcu) return this.rejoin()
       this.recover(id, peer)
     }
+  }
+
+  /**
+   * The other browser can vanish without a word. Talk keeps showing that person for more than
+   * a minute, but knows earlier that nobody is there. Somebody who reconnects is away for a
+   * moment as well, so it is asked twice.
+   */
+  private async checkVanished(): Promise<void> {
+    const { token } = this
+    const { direct } = this.joinOptions
+    if (!direct || !this.met || this.leaving) return
+    const users = await this.backend.inCall(token).catch(() => null)
+    if (this.token !== token || this.leaving || this.rejoining || !users) return
+    this.absent = users.some((user) => user !== direct) ? 0 : this.absent + 1
+    if (this.absent >= 2) await this.finish('ended')
   }
 
   // --- local media

@@ -10,7 +10,7 @@ Calls are the topic of this version, after the first test on a real server. Nobo
 
 ### Fixed
 
-- A one-to-one call ends when the other person hangs up. Before, this side kept waiting
+- A one-to-one call ends when the other person hangs up, closes the window, or is gone without a word. Before, this side kept waiting
 - "This does not exist, or you have no access to it" while calling, when the server had dropped the session of the window. It is made again
 - Several reasons for a call that is connected but mute on one side: an own stream that fails is noticed and sent again, a silent connection is repaired, and access to the TURN server is renewed before every call. [Details, and what is not proven](https://github.com/Nemu-x/Nemux-Talk/blob/main/docs/architecture/audio-pipeline.md)
 - "Connected" is shown only when the own sound gets through as well
