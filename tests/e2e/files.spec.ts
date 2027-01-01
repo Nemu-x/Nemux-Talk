@@ -1,0 +1,24 @@
+import { readFileSync } from 'node:fs'
+import { expect, test } from '@playwright/test'
+import { signIn } from '../support/browser'
+import { Client } from '../support/nextcloud'
+
+test('sends a picture that the other person can see', async ({ page }) => {
+  const bob = await Client.login('bob')
+  const { token } = await bob.api.createOneToOne('alice')
+  await signIn(page, 'alice', `app/chat/${token}`)
+  const name = `picture-${Date.now()}.png`
+  await page.getByTestId('file-input').setInputFiles({
+    name,
+    mimeType: 'image/png',
+    buffer: readFileSync('apps/web/public/icons/icon-192.png'),
+  })
+  await expect(page.getByTestId('message').filter({ hasText: name }).or(page.getByAltText(name)).first()).toBeVisible()
+
+  await expect
+    .poll(async () => {
+      const { messages } = await bob.api.history(token, { limit: 5, includeLast: true })
+      return messages.flatMap((item) => Object.values(item.messageParameters)).find((item) => item.name === name)
+    })
+    .toMatchObject({ type: 'file', mimetype: 'image/png' })
+})

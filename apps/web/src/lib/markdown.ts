@@ -49,7 +49,7 @@ export function renderMarkdown(
     const add = (node: VNodeChild) => (stack.at(-1)?.children ?? root).push(node)
     for (const token of tokens) {
       if (token.nesting === 1) {
-        const href = token.tag === 'a' ? safeUrl(token.attrGet('href') ?? '') : null
+        const href = token.tag === 'a' ? safeUrl(String(token.attrGet('href') ?? '')) : null
         stack.push({
           children: [],
           close: (children) => {

@@ -30,6 +30,9 @@ export class Device {
   /** Answers for the next requests; afterwards every push is accepted. */
   answers: { status: number; headers?: Record<string, string>; delayMs?: number }[] = []
   requests = 0
+  /** The browser has unsubscribed. */
+  gone = false
+  onPush: ((push: ReceivedPush) => void) | null = null
   private readonly ecdh: ECDH = createECDH('prime256v1')
   private readonly secret = randomBytes(16)
   private next = 0
@@ -83,6 +86,8 @@ export class PushReceiver {
   private devices = new Map<string, Device>()
   private server: Server
   readonly problems: string[] = []
+  /** Nobody answers, as if the network of the push service was gone. */
+  down = false
 
   constructor() {
     this.server = createServer(
@@ -93,14 +98,17 @@ export class PushReceiver {
         request.on('end', () => {
           const device = this.devices.get(request.url?.split('/').pop() ?? '')
           if (!device) return void response.writeHead(404).end()
+          if (this.down) return void request.socket.destroy()
           device.requests++
-          const answer = device.answers.shift() ?? { status: 201 }
+          const answer = device.answers.shift() ?? { status: device.gone ? 410 : 201 }
           if (answer.status < 300) {
             try {
               const senderKey = checkSender(String(request.headers.authorization))
               // Nextcloud's own pushes come without "v", ours with it.
               const payload = device.decrypt(Buffer.concat(chunks))
-              device.received.push({ payload, headers: request.headers, senderKey, at: Date.now() })
+              const push = { payload, headers: request.headers, senderKey, at: Date.now() }
+              device.received.push(push)
+              device.onPush?.(push)
             } catch (error) {
               this.problems.push(String(error))
             }

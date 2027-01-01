@@ -1,0 +1,61 @@
+# Real browsers against a temporary Nextcloud. Calls are checked by the media that arrives.
+name: E2E
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call:
+permissions:
+  contents: read
+concurrency:
+  group: e2e-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  test:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: chromium, browsers: chromium, run: --project=chromium app push files }
+          - { name: firefox, browsers: firefox, run: --project=firefox }
+          - { name: webkit, browsers: webkit, run: --project=webkit --project=iphone }
+          - { name: android, browsers: chromium, run: --project=android }
+          - { name: calls, browsers: chromium, run: --project=chromium call }
+          - { name: calls with HPB, browsers: chromium, run: --project=chromium call, services: hpb }
+          - { name: calls through TURN, browsers: chromium, run: --project=chromium call, services: turn, relay: '1' }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run build
+      - run: npm run package:app
+      - name: Start Nextcloud and install browsers
+        run: |
+          scripts/ci/nextcloud.sh up build/nemux_talk.tar.gz &
+          npx playwright install --with-deps ${{ matrix.browsers }}
+          wait $!
+      - name: Start services for calls
+        if: matrix.services
+        run: scripts/ci/nextcloud.sh ${{ matrix.services }}
+      - run: npx playwright test ${{ matrix.run }}
+        env:
+          NEMUX_RELAY_ONLY: ${{ matrix.relay }}
+      - name: Logs
+        if: failure()
+        run: scripts/ci/nextcloud.sh logs playwright-report/logs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: report-${{ matrix.name }}
+          path: |
+            playwright-report
+            test-results
+          retention-days: 3

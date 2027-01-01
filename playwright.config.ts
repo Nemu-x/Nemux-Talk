@@ -1,0 +1,34 @@
+import { defineConfig, devices } from '@playwright/test'
+
+/** Needs the server of scripts/ci/nextcloud.sh. One worker, because the tests share its users. */
+export default defineConfig({
+  testDir: 'tests/e2e',
+  workers: 1,
+  timeout: 90_000,
+  expect: { timeout: 15_000 },
+  retries: process.env.CI ? 1 : 0,
+  reporter: process.env.CI ? [['github'], ['list'], ['html', { open: 'never' }]] : 'list',
+  use: {
+    baseURL: 'http://localhost',
+    locale: 'en-GB',
+    trace: 'retain-on-failure',
+    screenshot: 'only-on-failure',
+  },
+  projects: [
+    {
+      name: 'chromium',
+      use: {
+        ...devices['Desktop Chrome'],
+        // The full browser; the small headless build has no notifications.
+        channel: 'chromium',
+        launchOptions: {
+          args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required'],
+        },
+      },
+    },
+    { name: 'firefox', testMatch: 'app.spec.ts', use: devices['Desktop Firefox'] },
+    { name: 'webkit', testMatch: 'app.spec.ts', use: devices['Desktop Safari'] },
+    { name: 'android', testMatch: 'app.spec.ts', use: devices['Pixel 7'] },
+    { name: 'iphone', testMatch: 'app.spec.ts', use: devices['iPhone 15'] },
+  ],
+})
