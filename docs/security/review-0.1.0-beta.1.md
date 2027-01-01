@@ -44,7 +44,7 @@ The points of the [review of alpha 2](review-0.1.0-alpha.2.md#what-remains) are 
 
 | Condition | Result |
 | --- | --- |
-| "Mark as read" is optional and off at first. Sign-in, protection against cross-site requests and the account are checked, and nobody can mark a conversation of somebody else | Done, see above. Without the header the server answers 412, signed out 401, and 404 to people who are not in the conversation |
+| "Mark as read" is optional and off at first. Sign-in, protection against cross-site requests and the account are checked, and nobody can mark a conversation of somebody else | Done, see above. Without the header the server answers 412, and 404 to people who are signed out or not in the conversation |
 | The script for the theme does not weaken the policy, and colours cannot bring in CSS or code | Done. Colours are `#rrggbb` or they are refused, by the form, by the import, when they are read, and again in the browser |
 | Brandings of version 1 and 2, settings that stay, broken files | Done. The update test imports a file that alpha 2 itself has exported. A broken file changes nothing |
 | Update from the published alpha 2, also with old files in the cache of PHP, without restarting everything | Done, no restart at all. [One setting](../installation.md#update) of PHP needs a reload of PHP alone |

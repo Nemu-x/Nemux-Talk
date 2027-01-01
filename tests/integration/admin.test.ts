@@ -233,9 +233,13 @@ describe('branding', () => {
     expect(page.match(/<script nonce="[^"]+">/g), 'one inline script').toHaveLength(1)
     const meta = /<meta name="nemux-themes" content="([^"]+)"/.exec(page)![1]!.replaceAll('&quot;', '"')
     expect(JSON.parse(meta)).toMatchObject({ theme: 'nord', choice: true })
-    // As strict as any other page of Nextcloud, and no script without the nonce.
-    const scripts = /script-src ([^;]*)/.exec(response.headers.get('content-security-policy')!)![1]!
-    expect(scripts).not.toMatch(/unsafe-inline|unsafe-eval|https?:|\*/)
+    // As strict as a page of Nextcloud itself, and no script without the nonce.
+    const scripts = (from: Response) =>
+      (from.headers.get('content-security-policy')!.match(/script-src[^;]*/g) ?? []).map((rule) =>
+        rule.replace(/'nonce-[^']+'/, 'nonce'),
+      )
+    expect(scripts(response).join()).not.toMatch(/'unsafe-inline'|'unsafe-eval'|https?:|\*/)
+    expect(scripts(response)).toEqual(scripts(await bob.fetch('/index.php/settings/user')))
     expect(page.match(/<script(?![^>]* nonce=")/g)).toBeNull()
   })
 

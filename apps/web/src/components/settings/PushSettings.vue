@@ -63,7 +63,9 @@ const isOn = (event: Event) => (event.target as HTMLInputElement).checked
   <label v-for="key in ['preview', 'calls', 'sound', 'group', 'markRead'] as const" :key="key" class="option">
     <span
       >{{ t(`settings.push.${key}`)
-      }}<span v-if="key === 'markRead'" class="small muted hint">{{ t('settings.push.markRead.hint') }}</span></span
+      }}<span v-if="key === 'markRead'" class="small muted hint">{{
+        t('settings.push.markRead.hint')
+      }}</span></span
     >
     <input
       type="checkbox"

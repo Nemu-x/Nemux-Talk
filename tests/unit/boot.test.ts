@@ -7,8 +7,8 @@ const boot = readFileSync('apps/nextcloud-app/js/boot.js', 'utf8')
 const run = (stored: string | null, page: object = {}) => {
   const { palettes, adaptive } = themes
   const content = JSON.stringify({ palettes, adaptive, theme: 'nord', choice: true, ...page })
-  document.head.innerHTML = '<meta name="nemux-themes"><meta name="theme-color">'
-  document.querySelector('meta[name=nemux-themes]')!.setAttribute('content', content)
+  const meta = (name: string) => Object.assign(document.createElement('meta'), { name, content })
+  document.head.replaceChildren(meta('nemux-themes'), meta('theme-color'))
   if (stored !== null) localStorage.setItem('nemux-talk:settings', stored)
   new Function(boot)()
   return document.documentElement.style.getPropertyValue('--bg')

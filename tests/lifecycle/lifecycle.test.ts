@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync } from 'node:fs'
 import { afterAll, beforeAll, expect, it } from 'vitest'
 import { APP, Client, NEXTCLOUD, occ, ORIGIN, sql, STOCK_PUSH } from '../support/nextcloud'
 import { type Device, PushReceiver } from '../support/push-receiver'
@@ -86,10 +86,10 @@ beforeAll(async () => {
   before = await snapshot()
 
   const release = `https://github.com/Nemu-x/Nemux-Talk/releases/download/v${OLD}/nemux_talk.tar.gz`
-  const archive = Buffer.from(await (await fetch(release)).arrayBuffer())
-  expect(createHash('sha256').update(archive).digest('hex')).toBe(RELEASES[OLD])
   mkdirSync('build/old', { recursive: true })
-  writeFileSync(OLD_FILE, archive)
+  execFileSync('curl', ['-fsSL', '--retry', '3', '-o', OLD_FILE, release])
+  // Nothing is unpacked before this. The sum is the one in this file, not one from the same place.
+  expect(createHash('sha256').update(readFileSync(OLD_FILE)).digest('hex')).toBe(RELEASES[OLD])
 })
 afterAll(() => receiver.stop())
 

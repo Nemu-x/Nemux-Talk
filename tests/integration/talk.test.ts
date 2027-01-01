@@ -75,7 +75,8 @@ describe('conversations', () => {
     const own = { 'OCS-APIRequest': 'true', Accept: 'application/json' }
     // A form or a picture on another page cannot send this header.
     expect((await read(bob, { Accept: 'application/json' })).status, 'without the header').toBe(412)
-    expect((await read(new Client(), own)).status, 'signed out').toBe(401)
+    // Talk takes them for a guest, and a guest does not see this conversation.
+    expect((await read(new Client(), own)).status, 'signed out').toBe(404)
     expect((await read(carol, own)).status, 'not in the conversation').toBe(404)
     expect((await read(alice, own)).status, 'the other person').toBe(200)
     expect(await unread(), 'nothing of this was for Bob').toBe(waiting)
