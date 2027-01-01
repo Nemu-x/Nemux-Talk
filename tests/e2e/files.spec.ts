@@ -26,12 +26,26 @@ test('sends a picture that the other person can see', async ({ page }) => {
     })
     .toMatchObject({ type: 'file', mimetype: 'image/png' })
 
+  // The same name again: the first file stays, and both are sent.
+  await page.getByTestId('file-input').setInputFiles({
+    name,
+    mimeType: 'image/png',
+    buffer: readFileSync('apps/web/public/icons/icon-512.png'),
+  })
+  await expect
+    .poll(async () => {
+      const { messages } = await bob.api.history(token, { limit: 10, includeLast: true })
+      const files = messages.flatMap((item) => Object.values(item.messageParameters))
+      return new Set(files.filter((item) => item.type === 'file').map((item) => item.id)).size
+    })
+    .toBe(2)
+
   // The picture arrives after the messages and must not push the newest one out of sight.
   const last = `After the picture ${Date.now()}`
   await bob.send(token, last)
   await page.reload()
   await expect
-    .poll(() => page.getByAltText(name).evaluate((image: HTMLImageElement) => image.naturalWidth))
+    .poll(() => page.getByAltText(name).first().evaluate((image: HTMLImageElement) => image.naturalWidth))
     .toBeGreaterThan(0)
   await expect(page.getByTestId('message').filter({ hasText: last })).toBeInViewport({ ratio: 1 })
 })

@@ -75,8 +75,15 @@ export class FilesApi {
 
     const folder = this.capabilities.config('attachments', 'folder', '/Talk').replace(/\/+$/, '')
     if (folder) await this.ensureFolder(folder)
-    const target = `${folder}/${uniqueName(fileName)}`
-    await this.put(target, file, options)
+    let target = `${folder}/${fileName}`
+    try {
+      await this.put(target, file, options)
+    } catch (error) {
+      // 412: there is a file with this name already, which stays as it is.
+      if ((error as { status?: number }).status !== 412) throw error
+      target = `${folder}/${uniqueName(fileName)}`
+      await this.put(target, file, options)
+    }
     await this.shareExisting(target, token, referenceId, talkMetaData)
   }
 

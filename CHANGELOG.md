@@ -15,6 +15,7 @@ Calls are the topic of this version, after the first test on a real server. Nobo
 - Several reasons for a call that is connected but mute on one side: an own stream that fails is noticed and sent again, a silent connection is repaired, and access to the TURN server is renewed before every call. [Details, and what is not proven](https://github.com/Nemu-x/Nemux-Talk/blob/main/docs/architecture/audio-pipeline.md)
 - "Connected" is shown only when the own sound gets through as well
 - Camera and microphone are released whenever a call ends
+- A sent file keeps its name on servers without attachment folders for each conversation
 
 ### Added
 
