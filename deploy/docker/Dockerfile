@@ -1,6 +1,6 @@
 # The static client without the Nextcloud app. See docs/deployment.md.
 #   docker build -f deploy/docker/Dockerfile -t nemux-talk .
-FROM --platform=$BUILDPLATFORM node:24.24.0-trixie-slim AS build
+FROM --platform=$BUILDPLATFORM node:26.15.1-trixie-slim AS build
 WORKDIR /src
 COPY package.json package-lock.json ./
 RUN npm ci --ignore-scripts
