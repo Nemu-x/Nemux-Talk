@@ -45,7 +45,12 @@ test('sends a picture that the other person can see', async ({ page }) => {
   await bob.send(token, last)
   await page.reload()
   await expect
-    .poll(() => page.getByAltText(name).first().evaluate((image: HTMLImageElement) => image.naturalWidth))
+    .poll(() =>
+      page
+        .getByAltText(name)
+        .first()
+        .evaluate((image: HTMLImageElement) => image.naturalWidth),
+    )
     .toBeGreaterThan(0)
   await expect(page.getByTestId('message').filter({ hasText: last })).toBeInViewport({ ratio: 1 })
 })

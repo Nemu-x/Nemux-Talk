@@ -18,6 +18,8 @@ What has been verified, and by what. "CI" means the automated tests in [Testing]
 | Nextcloud in a folder, without short addresses | `/cloud` | CI |
 | Other versions of Nextcloud | | not supported, the app cannot be installed there |
 
+**Limited to a group on Nextcloud 33:** members are notified only about messages and calls of other members. Nextcloud 33 does not load an app in the requests of people who may not use it, so Nemux Talk never learns of their messages. The messages themselves are there. Nextcloud 34 loads it, and everything arrives.
+
 ## Browsers
 
 | Browser | Chats and settings | Calls | Push |

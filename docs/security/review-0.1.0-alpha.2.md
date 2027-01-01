@@ -31,6 +31,7 @@ Private interfaces: none. `check-repository.mjs` and PHPStan fail if one appears
 | On 33 the name of a sent file got a date. No security problem, found by the same tests | Fixed. A file that exists already is never overwritten |
 | No test for administrators of a group, disabled accounts, people who leave the allowed group, a push registration from another website, and a forged account | The code was right. Tests added |
 | The release packed the archive again without comparing it with the tested one, and nobody looked into it | The release compares byte for byte, checks the content and searches for secrets, and tests the published file again |
+| On Nextcloud 33, members of the allowed group get no push about messages of people outside of it | A limit of Nextcloud 33, written down. Nextcloud 34 is not affected |
 | Going back to alpha 1 was described but not tested | Test added |
 | The threat model still named the internal class | Corrected |
 

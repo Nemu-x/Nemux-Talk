@@ -62,7 +62,11 @@ async function talkStillWorks(): Promise<void> {
 
 beforeAll(async () => {
   receiver = await new PushReceiver().start()
-  ;[alice, bob, carol] = await Promise.all(['alice', 'bob', 'carol'].map((user) => Client.login(user)))
+  ;[alice, bob, carol] = await Promise.all([
+    Client.login('alice'),
+    Client.login('bob'),
+    Client.login('carol'),
+  ])
   token = (await alice.api.createOneToOne('bob')).token
   stock = receiver.device()
   if (STOCK_PUSH) {
@@ -187,15 +191,16 @@ it('can be limited to a group', async () => {
   await expect.poll(() => status(alice), { timeout: 8000, interval: 250 }).not.toBe(200)
   expect(await status(bob)).toBe(200)
   expect(sql('SELECT count(*) FROM oc_nemux_push_subs')).toBe('1')
-  // Somebody outside of the group writes, and the member still has to be notified.
-  const count = device.received.length
+  // Somebody outside of the group writes, and the member still has to be notified. Nextcloud 33
+  // does not load the app in the request of that person, see docs/compatibility.md.
+  const heard = NEXTCLOUD === '33' ? 0 : 1
   await stockStillWorks('From somebody outside of the group')
-  await expect.poll(() => device.received.length, { timeout: 8000 }).toBe(count + 1)
+  await expect.poll(() => device.unseen(), { timeout: 8000 }).toBe(heard)
   // Bob leaves the group. The device is still known, and nothing may reach it any more.
   occ('group:removeuser', 'pilot', 'bob')
   await expect.poll(() => status(bob), { timeout: 8000, interval: 250 }).not.toBe(200)
   await stockStillWorks('After leaving the group')
-  expect(await device.unseen()).toBe(1)
+  expect(await device.unseen()).toBe(heard)
   occ('app:disable', 'nemux_talk')
   occ('app:enable', 'nemux_talk')
   await expect.poll(() => status(alice), { timeout: 8000, interval: 250 }).toBe(200)

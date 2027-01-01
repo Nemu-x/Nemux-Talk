@@ -21,7 +21,7 @@ chown -R www-data: /path/to/nextcloud/custom_apps/nemux_talk
 sudo -u www-data php /path/to/nextcloud/occ app:enable nemux_talk
 ```
 
-To offer it to some groups only, add `--groups testers` to the last command. Members of the group are also notified about messages of people outside of it. [Name, colours and logo](admin/branding.md) and the [state of the server](admin/diagnostics.md) are in the administration settings under "Nemux Talk".
+To offer it to some groups only, add `--groups testers` to the last command. Members of the group are also notified about messages of people outside of it, but [not on Nextcloud 33](compatibility.md#server). [Name, colours and logo](admin/branding.md) and the [state of the server](admin/diagnostics.md) are in the administration settings under "Nemux Talk".
 
 ## Update
 
