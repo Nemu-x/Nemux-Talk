@@ -47,6 +47,10 @@ Chromium sends a generated picture and sound. A call counts as connected when pa
 
 The Android, iOS and desktop clients of Talk have not been tested against Nemux Talk.
 
+## Pictures
+
+Every E2E run keeps pictures of the interface for two weeks: open the run, then the artifact `screenshots`. They are for people to look at and are not compared automatically.
+
 ## On your machine
 
 Unit tests need only Node 24: `npm ci && npm test`.

@@ -126,8 +126,10 @@ const createGroup = () =>
   flex-wrap: wrap;
   margin-bottom: 14px;
 }
-.head h1 {
-  min-width: max-content;
+@media (max-width: 480px) {
+  .head h1 {
+    flex-basis: 100%;
+  }
 }
 .group {
   display: grid;

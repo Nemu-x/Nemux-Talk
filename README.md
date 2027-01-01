@@ -8,6 +8,11 @@ Nemux Talk is a different client for the Talk app that already runs on your serv
 
 > **Alpha.** Use it to try it out, not as your only client. [What is tested, and what is not](docs/compatibility.md).
 
+<p align="center">
+  <img src="docs/images/desktop.png" alt="A group conversation on a desktop, in the light theme" height="380">
+  <img src="docs/images/phone.png" alt="The same conversation on a phone, in the dark theme" height="380">
+</p>
+
 ## What it does
 
 - Chats: replies, edits, reactions, mentions, threads, pinned messages, forwarding, search, typing and read status, voice messages
