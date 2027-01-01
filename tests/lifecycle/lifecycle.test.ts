@@ -108,8 +108,10 @@ it('changes nothing else when it is installed', async () => {
 })
 
 it('limits its worker and its manifest to its own path', async () => {
+  // Nextcloud remembers the list of apps for some seconds, so a new one is not there at once.
+  const status = async () => (await alice.fetch(`${APP}worker.js`)).status
+  await expect.poll(status, { timeout: 8000, interval: 250 }).toBe(200)
   const worker = await alice.fetch(`${APP}worker.js`)
-  expect(worker.status).toBe(200)
   expect(worker.headers.get('service-worker-allowed')).toBe(APP)
   const manifest = await (await alice.fetch(`${APP}app.webmanifest`)).json()
   expect(manifest).toMatchObject({ scope: APP, id: APP })
