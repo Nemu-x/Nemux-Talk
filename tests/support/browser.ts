@@ -13,7 +13,7 @@ export async function signIn(page: Page, user: string, path = 'app/chats'): Prom
   await page.locator('#password').fill(PASSWORD)
   await page.locator('button[type=submit]').first().click()
   await page.waitForURL((url) => url.pathname.startsWith(APP))
-  await expect(page.getByRole('navigation').first()).toBeVisible()
+  await expect(page.locator('.shell')).toBeVisible()
 }
 
 /** Counts what really arrives, and can forbid direct connections to prove that TURN works. */
@@ -102,7 +102,7 @@ export async function connectPush(page: Page, receiver: PushReceiver): Promise<D
     const device = devices.find((item) => item.endpoint === endpoint)
     if (device) device.gone = true
   })
-  await context.addInitScript(() => {
+  await context.addInitScript((scope) => {
     interface Stored {
       endpoint: string
       p256dh: string
@@ -127,16 +127,23 @@ export async function connectPush(page: Page, receiver: PushReceiver): Promise<D
           return true
         },
       }) as unknown as PushSubscription
-    PushManager.prototype.getSubscription = async () => {
+    const getSubscription = async () => {
       const stored = localStorage.getItem(STORE)
       return stored ? subscription(JSON.parse(stored)) : null
     }
-    PushManager.prototype.subscribe = async (options) => {
+    const subscribe = async (options?: PushSubscriptionOptionsInit) => {
       const data = { ...(await tools.createDevice()), key: String(options?.applicationServerKey) }
       localStorage.setItem(STORE, JSON.stringify(data))
       return subscription(data)
     }
-  })
+    // Only the worker of Nemux Talk. Nextcloud subscribes its own one on its own pages.
+    const original = Object.getOwnPropertyDescriptor(ServiceWorkerRegistration.prototype, 'pushManager')!
+    Object.defineProperty(ServiceWorkerRegistration.prototype, 'pushManager', {
+      get(this: ServiceWorkerRegistration) {
+        return this.scope === scope ? { getSubscription, subscribe } : original.get!.call(this)
+      },
+    })
+  }, SCOPE)
   return devices
 }
 

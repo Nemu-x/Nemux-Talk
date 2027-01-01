@@ -91,12 +91,15 @@ hpb() {
 turn() {
   docker run -d --name nemux-turn --network host coturn/coturn:4.19.2 \
     -n --listening-port=3478 --realm=localhost --use-auth-secret --static-auth-secret=$SECRET \
-    --no-tls --no-dtls --allow-loopback-peers --cli-password=$SECRET --log-file=stdout >/dev/null
+    --no-tls --allow-loopback-peers --cli-password=$SECRET --log-file=stdout >/dev/null
+  sleep 2
+  [ "$(docker inspect -f '{{.State.Running}}' nemux-turn)" = true ] || { docker logs nemux-turn 2>&1 | head -5 >&2; return 1; }
   occ talk:turn:add --secret $SECRET turn localhost:3478 udp,tcp
 }
 
 folder() {
   docker exec nemux-nextcloud sh -c 'rm config/apache-pretty-urls.config.php && echo "Alias /cloud /var/www/html" >/etc/apache2/conf-enabled/folder.conf'
+  occ config:system:delete htaccess.RewriteBase
   occ config:system:set overwrite.cli.url --value http://localhost/cloud
   occ maintenance:update:htaccess
   docker exec nemux-nextcloud apachectl graceful

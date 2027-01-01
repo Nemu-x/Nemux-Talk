@@ -224,17 +224,17 @@ test.describe('isolation', () => {
     await connectPush(page, receiver)
     await signIn(page, 'bob')
     await page.goto(`${ROOT}/index.php/settings/user`)
-    // The worker of Nextcloud's own notifications, registered the way that app does it.
-    const others = await page.evaluate(async (root) => {
-      const own = `${root}/apps/notifications/`
-      await navigator.serviceWorker.register(`${own}service-worker.js`, { scope: own })
+    // Nextcloud registers the worker of its own notifications here.
+    await page.waitForFunction(async () =>
+      (await navigator.serviceWorker.getRegistrations()).some((item) =>
+        item.active?.scriptURL.endsWith('/apps/notifications/service-worker.js'),
+      ),
+    )
+    const others = (await workers(page)).filter((item) => !item.includes('nemux_talk'))
+    await page.evaluate(async () => {
       await (await caches.open('other-app-cache')).put('/other', new Response('kept'))
       localStorage.setItem('other-app', 'kept')
-      return (await navigator.serviceWorker.getRegistrations())
-        .filter((item) => !item.scope.includes('nemux_talk'))
-        .map((item) => `${item.scope} ${(item.active ?? item.waiting ?? item.installing)?.scriptURL}`)
-        .sort()
-    }, ROOT)
+    })
     expect(others.length).toBeGreaterThan(0)
     const mine = `${SCOPE} ${SCOPE}worker.js`
     const expected = [...others, mine].sort()
@@ -246,9 +246,9 @@ test.describe('isolation', () => {
 
     await page.goto(`${ROOT}/index.php/settings/user`)
     expect(
-      await page.evaluate(() => navigator.serviceWorker.controller?.scriptURL ?? null),
-      'not controlled',
-    ).toBeNull()
+      await page.evaluate(() => navigator.serviceWorker.controller?.scriptURL ?? ''),
+      'not controlled by Nemux Talk',
+    ).not.toContain('nemux')
     const manifest = await page.locator('link[rel=manifest]').getAttribute('href')
     expect(manifest ?? '').not.toContain('nemux')
 

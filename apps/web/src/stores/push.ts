@@ -155,17 +155,21 @@ export const usePush = defineStore('push', () => {
       : errorText(error)
   }
 
-  async function exclusive(action: () => Promise<void>): Promise<void> {
-    if (busy.value) return
-    busy.value = true
-    try {
-      await action()
-    } catch (error) {
-      useUi().toast(errorOf(error), 'error')
-    } finally {
-      await refresh()
-      busy.value = false
-    }
+  /** One after the other, so that a setting changed meanwhile still reaches the server. */
+  let queue = Promise.resolve()
+  function exclusive(action: () => Promise<void>): Promise<void> {
+    queue = queue.then(async () => {
+      busy.value = true
+      try {
+        await action()
+      } catch (error) {
+        useUi().toast(errorOf(error), 'error')
+      } finally {
+        await refresh().catch(() => undefined)
+        busy.value = false
+      }
+    })
+    return queue
   }
 
   /** Must be called from a click, browsers ignore permission requests otherwise. */

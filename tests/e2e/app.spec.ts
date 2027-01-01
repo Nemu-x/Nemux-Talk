@@ -9,6 +9,8 @@ let token: string
 test.beforeAll(async () => {
   bob = await Client.login('bob')
   token = (await bob.api.createOneToOne('alice')).token
+  // Talk adds the other person with the first message.
+  await bob.send(token, 'First message')
 })
 
 test('leads through the login of Nextcloud back to the conversation', async ({ page, isMobile }) => {

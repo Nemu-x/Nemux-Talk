@@ -18,6 +18,7 @@
   "error.network": "No connection to the server",
   "error.generic": "Something went wrong",
   "error.http": "The server answered with an error: {message}",
+  "error.notFound": "This does not exist, or you have no access to it",
   "error.forbidden": "You are not allowed to do this",
   "error.session": "Your session has expired",
   "error.signIn": "Sign in again",
