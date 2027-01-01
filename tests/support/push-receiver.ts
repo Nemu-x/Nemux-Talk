@@ -60,8 +60,10 @@ export class Device {
     )
     decipher.setAuthTag(cipher.subarray(-16))
     const plain = Buffer.concat([decipher.update(cipher.subarray(0, -16)), decipher.final()])
-    if (plain.at(-1) !== 2) throw new Error('Wrong padding')
-    return JSON.parse(plain.subarray(0, -1).toString('utf8'))
+    // The text ends with a 2, and any number of zeros may follow to hide its length.
+    const end = plain.findLastIndex((byte) => byte !== 0)
+    if (plain[end] !== 2) throw new Error('Wrong padding')
+    return JSON.parse(plain.subarray(0, end).toString('utf8'))
   }
 
   /** The next push that was not looked at yet. */

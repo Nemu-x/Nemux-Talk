@@ -95,7 +95,8 @@ export interface SignalingSettings {
   userId: string | null
   server: string
   ticket: string
-  helloAuthParams: Record<string, Record<string, unknown>>
+  /** Only with the High Performance Backend. */
+  helloAuthParams?: Record<string, Record<string, unknown>>
   stunservers: IceServer[]
   turnservers: IceServer[]
   federation?: unknown

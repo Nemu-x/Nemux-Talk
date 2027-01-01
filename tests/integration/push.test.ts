@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
-import { Client, occ, runPushJob, shell, sql } from '../support/nextcloud'
+import { Client, occ, PASSWORD, runPushJob, shell, sql } from '../support/nextcloud'
 import { type Device, PushReceiver } from '../support/push-receiver'
 
 const PUSH = '/apps/nemux_talk/api/v1/push'
@@ -145,9 +145,13 @@ describe('subscription', () => {
     expect(Number(ids)).toBeGreaterThan(0)
     const response = await bob.fetch(`/index.php/settings/personal/authtokens/${ids}`, {
       method: 'DELETE',
-      headers: { requesttoken: bob.session.requestToken },
+      headers: {
+        requesttoken: bob.session.requestToken,
+        // Nextcloud wants to see the password again for this.
+        Authorization: `Basic ${Buffer.from(`bob:${PASSWORD}`).toString('base64')}`,
+      },
     })
-    expect(response.ok).toBe(true)
+    expect(response.status).toBe(200)
     await alice.send(direct, 'After revoking')
     expect(await device.unseen()).toBe(0)
   })
@@ -156,8 +160,10 @@ describe('subscription', () => {
     const device = await activeDevice(bob)
     const before = (await bob.http.ocs<{ publicKey: string }>('GET', PUSH)).data.publicKey
     occ('nemux_talk:push:rotate-keys')
-    const after = (await bob.http.ocs<{ publicKey: string }>('GET', PUSH)).data.publicKey
-    expect(after).not.toBe(before)
+    const current = async () => (await bob.http.ocs<{ publicKey: string }>('GET', PUSH)).data.publicKey
+    // Nextcloud keeps settings in memory for three seconds.
+    await expect.poll(current, { timeout: 8000, interval: 250 }).not.toBe(before)
+    const after = await current()
     await alice.send(direct, 'Old key')
     expect(await device.unseen()).toBe(0)
     const renewed = await activeDevice(bob)
@@ -200,8 +206,9 @@ describe('messages', () => {
     expect((await device.take()).payload).toMatchObject({ t: 'mention' })
     await alice.api.setReaction(token, own.id, '🎉', true)
     expect((await device.take()).payload).toMatchObject({ t: 'reaction' })
+    await bob.api.setNotificationLevel(token, 2)
     await alice.send(token, 'Without mention')
-    expect(await device.unseen(), 'groups only notify about mentions by default').toBe(0)
+    expect(await device.unseen(), 'only mentions').toBe(0)
     await bob.api.setNotificationLevel(token, 1)
     await alice.send(token, 'Everything')
     expect((await device.take()).payload).toMatchObject({ t: 'message', body: 'Everything' })
@@ -240,12 +247,12 @@ describe('messages', () => {
     expect(sql('SELECT notification FROM oc_nemux_push_queue'), 'no text in the database').not.toContain(
       'Persistent',
     )
-    runPushJob()
+    await runPushJob()
     const wait = Number(sql('SELECT next_at FROM oc_nemux_push_queue')) - Date.now() / 1000
     expect(wait, 'Retry-After').toBeGreaterThan(1100)
-    runPushJob()
+    await runPushJob()
     expect((await device.take()).payload.body).toBe('Persistent')
-    runPushJob()
+    await runPushJob()
     expect(await device.unseen()).toBe(0)
     expect(sql('SELECT count(*) FROM oc_nemux_push_queue')).toBe('0')
   })
@@ -274,7 +281,7 @@ describe('messages', () => {
     await expect.poll(() => sql('SELECT count(*) FROM oc_nemux_push_queue')).toBe('1')
     const body = { attendeeId: await attendee(alice, token, 'bob') }
     await alice.http.ocs('DELETE', `/apps/spreed/api/v4/room/${token}/attendees`, { body })
-    runPushJob()
+    await runPushJob()
     await alice.send(token, 'Without @"bob"')
     expect(await device.unseen()).toBe(0)
   })

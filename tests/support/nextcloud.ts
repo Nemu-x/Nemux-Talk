@@ -1,4 +1,5 @@
-import { execFileSync } from 'node:child_process'
+import { execFile, execFileSync } from 'node:child_process'
+import { promisify } from 'node:util'
 import { parseConfig, Session } from '@nemux/auth'
 import { OcsClient, TalkApi } from '@nemux/talk-api'
 
@@ -15,11 +16,15 @@ export const shell = (command: string) => docker('nemux-nextcloud', 'sh', '-c', 
 export const sql = (query: string) =>
   docker('nemux-database', 'psql', '-h', 'localhost', '-U', 'nextcloud', '-Atc', query)
 
-/** Runs the job for failed pushes now instead of after the waiting time. */
-export function runPushJob(): void {
+/**
+ * Runs the job for failed pushes now instead of after the waiting time. It must not block:
+ * the job talks to the push receiver, which runs in this process.
+ */
+export async function runPushJob(): Promise<void> {
   sql('UPDATE oc_nemux_push_queue SET next_at = 0')
   const id = sql(String.raw`SELECT id FROM oc_jobs WHERE class LIKE '%NemuxTalk%DeliverJob'`)
-  occ('background-job:execute', '--force-execute', id)
+  const command = ['php', 'occ', '--no-interaction', 'background-job:execute', '--force-execute', id]
+  await promisify(execFile)('docker', ['exec', '-u', 'www-data', 'nemux-nextcloud', ...command])
 }
 
 /** A signed-in browser without the browser: cookies, CSRF token, and the real API client. */

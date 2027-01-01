@@ -176,7 +176,7 @@ export class ExternalSignaling extends Emitter<SignalingEvents> implements Signa
       )
       return
     }
-    const version = this.features.has('hello-v2') && this.settings.helloAuthParams['2.0'] ? '2.0' : '1.0'
+    const version = this.features.has('hello-v2') && this.settings.helloAuthParams?.['2.0'] ? '2.0' : '1.0'
     const url = new URL(
       `${this.api.http.root}/ocs/v2.php/apps/spreed/api/v3/signaling/backend`,
       location.origin,
@@ -184,7 +184,7 @@ export class ExternalSignaling extends Emitter<SignalingEvents> implements Signa
     this.transmit(
       {
         type: 'hello',
-        hello: { version, auth: { url: url.href, params: this.settings.helloAuthParams[version] } },
+        hello: { version, auth: { url: url.href, params: this.settings.helloAuthParams?.[version] } },
       },
       (reply) => this.onHello(reply),
     )

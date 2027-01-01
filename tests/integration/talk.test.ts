@@ -36,6 +36,10 @@ describe('session', () => {
   it('ends with signing out', async () => {
     const client = await Client.login('carol')
     await client.logout()
+    const response = await client.fetch('/ocs/v2.php/cloud/user', {
+      headers: { Accept: 'application/json', 'OCS-APIRequest': 'true' },
+    })
+    expect([response.status, (await response.text()).slice(0, 300)]).toEqual([401, expect.any(String)])
     await expect(client.api.currentUser()).rejects.toMatchObject({ status: 401 })
   })
 })
@@ -43,6 +47,8 @@ describe('session', () => {
 describe('conversations', () => {
   it('delivers, edits, reacts to, answers and deletes messages', async () => {
     const room = await alice.api.createOneToOne('bob')
+    const last = await alice.send(room.token, 'Before')
+    await bob.api.markRead(room.token, last.id)
     const sent = await alice.send(room.token, 'Hello **Bob**')
     const unread = (await bob.api.rooms()).rooms.find((item) => item.token === room.token)
     expect(unread).toMatchObject({ unreadMessages: 1, lastMessage: { message: 'Hello **Bob**' } })
@@ -76,7 +82,6 @@ describe('conversations', () => {
   it('provides what calls need', async () => {
     const room = await alice.api.createOneToOne('bob')
     const settings = await alice.api.signalingSettings(room.token)
-    expect(['internal', 'external']).toContain(settings.signalingMode)
-    expect(settings.helloAuthParams['1.0']).toBeDefined()
+    expect(settings).toMatchObject({ signalingMode: 'internal', stunservers: expect.any(Array) })
   })
 })
