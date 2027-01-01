@@ -2,7 +2,7 @@
 
 CI checks the protocol, the service worker and the handling of notifications, with a stand-in for the push service of the browser. It cannot show that a phone with a locked screen wakes up. Only a person with a device can, and this page collects the results.
 
-**No device has been tested with Nemux Talk yet.** Every row below is open.
+**Tested so far:** background notifications on Android, by hand, with Nextcloud 34 and Talk 24. They arrive. The browser, the versions and the single steps below were not written down, so the rows stay open until somebody goes through the list. Calls are still being tested.
 
 | # | System | Browser | Messages | Call rings | Missed call | Click opens chat | Result |
 | --- | --- | --- | --- | --- | --- | --- | --- |

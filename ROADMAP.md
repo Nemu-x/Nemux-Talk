@@ -8,7 +8,7 @@ Status words: **done** means used with a real server, visible in the app and cov
 | Conversations and messages | partial | polls, scheduled messages and breakout rooms are only in the official clients |
 | Files, pictures, voice messages | partial | no editing of pictures before sending |
 | Calls, peer to peer and through the High Performance Backend | partial | recording, virtual background, phone dial-in and end-to-end encrypted calls are missing |
-| Web Push | partial | [real devices](docs/testing/webpush-device-matrix.md) pending |
+| Web Push | partial | background notifications on Android work, the other [devices and steps](docs/testing/webpush-device-matrix.md) are pending |
 | Installation as app | pending | needs the same devices |
 | English and Russian | done | more languages, right-to-left layout has not been checked |
 | App Store | pending | certificate and decision of the owner, see [Releasing](docs/releasing.md) |

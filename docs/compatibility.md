@@ -23,9 +23,10 @@ What has been verified, and by what. "CI" means the automated tests in [Testing]
 | Chromium | CI | CI, with generated sound and picture | CI with a stand-in for the push service |
 | Firefox | CI | not tested | not tested |
 | WebKit, the engine of Safari | CI | not tested | not tested |
-| Android and iPhone | CI in the size of a phone, on a desktop engine | not tested | not tested |
+| Android | CI in the size of a phone, on a desktop engine | not tested | by hand, background notifications |
+| iPhone | CI in the size of a phone, on a desktop engine | not tested | not tested |
 
-**No physical device has been tested.** [This list](testing/webpush-device-matrix.md) says what to check.
+**On physical devices**, only background notifications on Android have been tested, by hand. They arrive. [This list](testing/webpush-device-matrix.md) says what is still to check.
 
 ## Other clients in the same call
 
@@ -37,7 +38,7 @@ What has been verified, and by what. "CI" means the automated tests in [Testing]
 
 ## Login
 
-Local accounts: CI. LDAP, SAML, OpenID Connect and two-factor login use the login page of Nextcloud, which Nemux Talk does not touch. They have not been tested.
+Local accounts: CI. LDAP: tested by hand with Nextcloud 34 and Talk 24. SAML, OpenID Connect and two-factor login use the login page of Nextcloud, which Nemux Talk does not touch. They have not been tested.
 
 ## Limits of browsers and systems
 
