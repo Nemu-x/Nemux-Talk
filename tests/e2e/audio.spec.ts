@@ -1,10 +1,11 @@
 import { type Browser, chromium, expect, firefox, type Page, test } from '@playwright/test'
 import { expectPlayback, expectSound, signIn, watchCalls } from '../support/browser'
-import { Client } from '../support/nextcloud'
+import { Client, endCalls } from '../support/nextcloud'
 
 /** Two different browsers talk to each other, and each has to hear the other. */
 let alice: Client
 const browsers: Record<string, Browser> = {}
+test.beforeEach(endCalls)
 test.beforeAll(async () => {
   alice = await Client.login('alice')
   browsers.chromium = await chromium.launch({

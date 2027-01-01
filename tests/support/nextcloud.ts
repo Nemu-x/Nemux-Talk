@@ -21,6 +21,12 @@ export const shell = (command: string) => docker('nemux-nextcloud', 'sh', '-c', 
 export const sql = (query: string) =>
   docker('nemux-database', 'psql', '-h', 'localhost', '-U', 'nextcloud', '-Atc', query)
 
+/** A test that failed in a call leaves it behind, and then the next call would not ring. */
+export const endCalls = () => {
+  sql('DELETE FROM oc_talk_sessions')
+  sql('UPDATE oc_talk_rooms SET active_since = NULL, call_flag = 0')
+}
+
 /**
  * Runs the job for failed pushes now instead of after the waiting time. It must not block:
  * the job talks to the push receiver, which runs in this process.

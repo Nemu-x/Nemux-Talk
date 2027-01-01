@@ -9,12 +9,13 @@ import {
   signIn,
   watchCalls,
 } from '../support/browser'
-import { Client, ROOT, sql } from '../support/nextcloud'
+import { Client, endCalls, ROOT, sql } from '../support/nextcloud'
 
 /** Runs with peer connections, with the High Performance Backend, and through TURN only. */
 const RELAY = process.env.NEMUX_RELAY_ONLY === '1'
 
 let alice: Client
+test.beforeEach(endCalls)
 test.beforeAll(async () => {
   alice = await Client.login('alice')
 })

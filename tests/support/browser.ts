@@ -54,6 +54,36 @@ export async function watchCalls(context: BrowserContext, relayOnly = false): Pr
       return stream
     }
     Object.assign(window, {
+      describeCalls: async () => {
+        const track = (item: MediaStreamTrack | null) =>
+          item && `${item.kind} ${item.readyState}${item.enabled ? '' : ' disabled'}${item.muted ? ' muted' : ''}`
+        return Promise.all(
+          all.map(async (connection) => {
+            const counters: Record<string, unknown>[] = []
+            const report = await connection.getStats()
+            report.forEach((item) => {
+              if (['inbound-rtp', 'outbound-rtp'].includes(item.type))
+                counters.push({
+                  type: item.type,
+                  kind: item.kind,
+                  packets: item.packetsReceived ?? item.packetsSent,
+                  energy: item.totalAudioEnergy,
+                })
+            })
+            return {
+              state: [connection.connectionState, connection.iceConnectionState, connection.signalingState],
+              transceivers: connection.getTransceivers().map((item) => ({
+                direction: [item.direction, item.currentDirection],
+                sends: track(item.sender.track),
+                receives: track(item.receiver.track),
+                level: item.receiver.track.kind === 'audio' ? meter(item.receiver.track) : undefined,
+              })),
+              counters,
+              context: audio?.state,
+            }
+          }),
+        )
+      },
       openTracks: () => opened.filter((track) => track.readyState === 'live').length,
       receivedMedia: async () => {
         const total = { audio: 0, video: 0, energy: 0, level: 0, relayed: false }
@@ -121,9 +151,18 @@ async function loudest(page: Page, samples = 15): Promise<number> {
   return level
 }
 export async function expectSound(page: Page): Promise<void> {
-  await expect
-    .poll(() => loudest(page), { timeout: 30_000, message: 'loudness of the received sound' })
-    .toBeGreaterThan(0.005)
+  try {
+    await expect
+      .poll(() => loudest(page), { timeout: 30_000, message: 'loudness of the received sound' })
+      .toBeGreaterThan(0.005)
+  } catch (error) {
+    // Without this nobody can tell a dead connection from a muted or a silent one.
+    const calls = await page.evaluate(() =>
+      (window as unknown as { describeCalls: () => Promise<unknown> }).describeCalls(),
+    )
+    console.log(page.context().browser()?.browserType().name(), JSON.stringify(calls, null, 1))
+    throw error
+  }
 }
 export async function expectSilence(page: Page): Promise<void> {
   await expect
