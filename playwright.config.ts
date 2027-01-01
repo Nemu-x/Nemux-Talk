@@ -17,8 +17,11 @@ export default defineConfig({
     screenshot: 'only-on-failure',
   },
   projects: [
+    // Starts its browsers by itself, because every call is between two different ones.
+    { name: 'interop', testMatch: 'audio.spec.ts' },
     {
       name: 'chromium',
+      testIgnore: 'audio.spec.ts',
       use: {
         ...devices['Desktop Chrome'],
         // The full browser; the small headless build has no notifications.
