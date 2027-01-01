@@ -1,0 +1,78 @@
+import { execFileSync } from 'node:child_process'
+import { parseConfig, Session } from '@nemux/auth'
+import { OcsClient, TalkApi } from '@nemux/talk-api'
+
+/** The temporary server that scripts/ci/nextcloud.sh starts. Never point this at a real one. */
+export const ORIGIN = 'http://localhost'
+export const PASSWORD = 'nemux-test-password-1'
+
+const docker = (...args: string[]) =>
+  execFileSync('docker', ['exec', ...args], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }).trim()
+
+export const occ = (...args: string[]) =>
+  docker('-u', 'www-data', 'nemux-nextcloud', 'php', 'occ', '--no-interaction', ...args)
+export const shell = (command: string) => docker('nemux-nextcloud', 'sh', '-c', command)
+export const sql = (query: string) =>
+  docker('nemux-database', 'psql', '-h', 'localhost', '-U', 'nextcloud', '-Atc', query)
+
+/** Runs the job for failed pushes now instead of after the waiting time. */
+export function runPushJob(): void {
+  sql('UPDATE oc_nemux_push_queue SET next_at = 0')
+  const id = sql(String.raw`SELECT id FROM oc_jobs WHERE class LIKE '%NemuxTalk%DeliverJob'`)
+  occ('background-job:execute', '--force-execute', id)
+}
+
+/** A signed-in browser without the browser: cookies, CSRF token, and the real API client. */
+export class Client {
+  private cookies = new Map<string, string>()
+  readonly session: Session
+  readonly http: OcsClient
+  readonly api: TalkApi
+
+  constructor() {
+    const fetcher = ((url: string, init?: RequestInit) => this.fetch(url, init)) as typeof fetch
+    this.session = new Session(parseConfig({ nextcloudRoot: '' }, '/index.php/apps/nemux_talk/'), fetcher)
+    this.http = new OcsClient(this.session, fetcher)
+    this.api = new TalkApi(this.http)
+  }
+
+  static async login(user: string, password = PASSWORD): Promise<Client> {
+    const client = new Client()
+    await client.fetch('/index.php/login')
+    const requesttoken = await client.session.refreshToken()
+    const response = await client.fetch('/index.php/login', {
+      method: 'POST',
+      redirect: 'manual',
+      headers: { Origin: ORIGIN, 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ user, password, requesttoken, timezone: 'UTC', timezone_offset: '0' }),
+    })
+    if (response.status !== 303 || /\/login/.test(response.headers.get('location') ?? '')) {
+      throw new Error(`Login of ${user} failed: ${response.status} ${response.headers.get('location')}`)
+    }
+    await client.session.refreshToken()
+    return client
+  }
+
+  async fetch(url: string, init: RequestInit = {}): Promise<Response> {
+    const headers = new Headers(init.headers)
+    headers.set('Cookie', [...this.cookies].map(([name, value]) => `${name}=${value}`).join('; '))
+    const response = await fetch(new URL(url, ORIGIN), { ...init, headers, credentials: undefined })
+    for (const line of response.headers.getSetCookie()) {
+      const [pair = ''] = line.split(';')
+      const index = pair.indexOf('=')
+      const [name, value] = [pair.slice(0, index), pair.slice(index + 1)]
+      if (value === 'deleted' || /max-age=0/i.test(line)) this.cookies.delete(name)
+      else this.cookies.set(name, value)
+    }
+    return response
+  }
+
+  async logout(): Promise<void> {
+    await this.fetch(this.session.logoutUrl(), { redirect: 'manual' })
+  }
+
+  async send(token: string, text: string, replyTo?: number) {
+    const referenceId = crypto.randomUUID().replace(/-/g, '').repeat(2)
+    return (await this.api.send(token, text, { referenceId, replyTo }))!
+  }
+}

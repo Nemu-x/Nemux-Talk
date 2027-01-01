@@ -16,7 +16,8 @@
     "format:check": "prettier --check .",
     "test": "vitest run --coverage",
     "test:performance": "vitest run -c vitest.performance.config.ts",
-    "test:integration": "vitest run -c vitest.integration.config.ts",
+    "test:integration": "vitest run -c vitest.integration.config.ts tests/integration",
+    "test:lifecycle": "vitest run -c vitest.integration.config.ts tests/lifecycle",
     "test:e2e": "playwright test",
     "size": "node scripts/check-bundle-size.mjs",
     "package:app": "node scripts/package-app.mjs"

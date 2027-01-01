@@ -1,0 +1,110 @@
+#!/usr/bin/env bash
+# Starts a temporary Nextcloud with Talk for the tests. For CI runners and throwaway machines
+# only: it uses the network of the host, test passwords, and switches off rate limits.
+#
+#   scripts/ci/nextcloud.sh up [build/nemux_talk.tar.gz]   Nextcloud, Talk, test users, the app
+#   scripts/ci/nextcloud.sh hpb                            signaling server and Janus
+#   scripts/ci/nextcloud.sh turn                           TURN server
+#   scripts/ci/nextcloud.sh install <archive>              install or update the app
+#   scripts/ci/nextcloud.sh logs <folder>
+set -euo pipefail
+
+NEXTCLOUD_IMAGE=${NEXTCLOUD_IMAGE:-nextcloud:34.0.7-apache}
+TALK_VERSION=${TALK_VERSION:-24.0.11}
+WORK=${NEMUX_TEST_DIR:-build/test}
+PASSWORD=nemux-test-password-1
+SECRET=nemux-test-secret-0123456789abcdef
+
+occ() { docker exec -u www-data nemux-nextcloud php occ --no-interaction "$@"; }
+
+wait_for() {
+  for _ in $(seq 90); do
+    if "${@:2}" >/dev/null 2>&1; then return; fi
+    sleep 1
+  done
+  echo "$1 did not start" >&2
+  docker logs --tail 50 "$1" >&2 || true
+  return 1
+}
+
+install_app() {
+  docker exec -i nemux-nextcloud sh -c 'rm -rf custom_apps/nemux_talk && tar -xz -C custom_apps && chown -R www-data: custom_apps/nemux_talk' <"$1"
+  occ app:enable nemux_talk
+  occ upgrade >/dev/null || true
+  occ config:app:set nemux_talk push_hosts --value localhost:8443
+}
+
+up() {
+  mkdir -p "$WORK"
+  docker run -d --name nemux-database --network host -e POSTGRES_USER=nextcloud -e POSTGRES_PASSWORD=$PASSWORD \
+    --tmpfs /var/lib/postgresql postgres:17-alpine -c fsync=off >/dev/null &
+  curl -fsSL --retry 3 -o "$WORK/spreed.tar.gz" \
+    "https://github.com/nextcloud-releases/spreed/releases/download/v$TALK_VERSION/spreed-v$TALK_VERSION.tar.gz" &
+  # The receiver of the push tests needs HTTPS, and Nextcloud has to trust it.
+  openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj /CN=localhost -addext subjectAltName=DNS:localhost \
+    -keyout "$WORK/push.key" -out "$WORK/push.crt" 2>/dev/null
+  docker pull -q "$NEXTCLOUD_IMAGE" >/dev/null
+  wait
+  wait_for nemux-database docker exec nemux-database pg_isready -h localhost -U nextcloud
+  docker run -d --name nemux-nextcloud --network host \
+    -e POSTGRES_HOST=localhost -e POSTGRES_DB=nextcloud -e POSTGRES_USER=nextcloud -e POSTGRES_PASSWORD=$PASSWORD \
+    -e NEXTCLOUD_ADMIN_USER=admin -e NEXTCLOUD_ADMIN_PASSWORD=$PASSWORD -e NEXTCLOUD_TRUSTED_DOMAINS=localhost \
+    "$NEXTCLOUD_IMAGE" >/dev/null
+  wait_for nemux-nextcloud sh -c 'curl -fsS http://localhost/status.php | grep -q "\"installed\":true"'
+
+  docker exec -i nemux-nextcloud sh -c 'mkdir -p custom_apps && tar -xz -C custom_apps && chown -R www-data: custom_apps' <"$WORK/spreed.tar.gz"
+  docker cp "$WORK/push.crt" nemux-nextcloud:/tmp/push.crt
+  docker exec nemux-nextcloud chmod a+r /tmp/push.crt
+  docker exec -i -u www-data nemux-nextcloud bash -e <<EOF
+occ() { php occ --no-interaction "\$@"; }
+occ app:disable firstrunwizard password_policy || true
+occ app:enable spreed
+occ config:system:set overwrite.cli.url --value http://localhost
+occ config:system:set allow_local_remote_servers --value true --type boolean
+occ config:system:set auth.bruteforce.protection.enabled --value false --type boolean
+occ config:system:set ratelimit.protection.enabled --value false --type boolean
+occ config:system:set loglevel --value 1 --type integer
+occ security:certificates:import /tmp/push.crt
+occ config:app:set notifications webpush_enabled --value true --type boolean
+occ config:app:set notifications webpush_browsers_enabled --value true --type boolean
+export OC_PASS=$PASSWORD
+occ user:add --password-from-env --display-name 'Alice Example' alice
+occ user:add --password-from-env --display-name 'Bob Example' bob
+occ user:add --password-from-env --display-name 'Carol Example' carol
+EOF
+  if [ -n "${1:-}" ]; then install_app "$1"; fi
+}
+
+hpb() {
+  docker run -d --name nemux-janus --network host canyan/janus-gateway:master \
+    janus -F /usr/local/etc/janus --rtp-port-range=20000-20200 >/dev/null
+  docker run -d --name nemux-signaling --network host -e CONFIG=/tmp/server.conf -e HTTP_LISTEN=0.0.0.0:8081 \
+    -e USE_JANUS=1 -e JANUS_URL=ws://localhost:8188 -e BACKENDS=test -e BACKEND_TEST_URLS=http://localhost \
+    -e BACKEND_TEST_SHARED_SECRET=$SECRET "strukturag/nextcloud-spreed-signaling:${SIGNALING_VERSION:-2.2.1}" >/dev/null
+  wait_for nemux-signaling curl -fsS http://localhost:8081/api/v1/welcome
+  occ talk:signaling:add http://localhost:8081 $SECRET
+}
+
+turn() {
+  docker run -d --name nemux-turn --network host coturn/coturn:4.19.2 \
+    -n --listening-port=3478 --realm=localhost --use-auth-secret --static-auth-secret=$SECRET \
+    --no-tls --no-dtls --allow-loopback-peers --cli-password=$SECRET --log-file=stdout >/dev/null
+  occ talk:turn:add --secret $SECRET turn localhost:3478 udp,tcp
+}
+
+logs() {
+  mkdir -p "$1"
+  for name in nextcloud database signaling janus turn; do docker logs "nemux-$name" >"$1/$name.log" 2>&1 || true; done
+  docker exec nemux-nextcloud cat data/nextcloud.log >"$1/nextcloud.json.log" || true
+}
+
+command=$1
+shift
+case $command in
+  up) up "$@" ;;
+  hpb) hpb ;;
+  turn) turn ;;
+  install) install_app "$1" ;;
+  logs) logs "$1" ;;
+  *) echo "Unknown command $command" >&2; exit 2 ;;
+esac
