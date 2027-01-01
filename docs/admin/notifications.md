@@ -60,7 +60,7 @@ Apps that turn the whole Nextcloud into a PWA can remove the service workers of 
 
 A notification of a call asks for sound and vibration, stays on the screen, has high urgency and lives for 45 seconds. What the system makes of it is its own decision: Android plays the sound of notifications **once**, and the channel of the browser can be set to silent in the settings of the system. A web app cannot ring without an end while it is closed, and it cannot answer on the lock screen.
 
-With the app open there is a real ringtone. People choose it in Settings → Sounds.
+With the app open there is a real [ringtone](../sounds.md). People choose it in Settings → Sounds. [What to expect in every state and on every system](../notifications.md).
 
 A tap on the notification asks the server first. If the call is still there, the page for answering opens. If not, there is a hint that it is over, and nothing rings.
 

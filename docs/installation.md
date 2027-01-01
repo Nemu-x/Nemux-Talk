@@ -27,19 +27,51 @@ To offer it to some groups only, add `--groups testers` to the last command. Mem
 
 Do not disable the app for the update: that deletes the push subscriptions. Keep the old archive for a rollback, and make a backup of the database like before every update.
 
+Unpack first, then change the folders and run `occ upgrade` directly afterwards. Between these two steps Nextcloud asks for an upgrade instead of showing pages, so they belong together.
+
+**Nextcloud on the machine itself**
+
 ```sh
-cd /path/to/nextcloud/custom_apps
-mv nemux_talk /tmp/nemux_talk.old
-tar -xzf /path/to/nemux_talk.tar.gz
-chown -R www-data: nemux_talk
-sudo -u www-data php ../occ upgrade
+cd /path/to/nextcloud
+mkdir /tmp/nemux_new && tar -xzf /path/to/nemux_talk.tar.gz -C /tmp/nemux_new
+chown -R www-data: /tmp/nemux_new
+mv custom_apps/nemux_talk /tmp/nemux_talk.old \
+  && mv /tmp/nemux_new/nemux_talk custom_apps/ \
+  && sudo -u www-data php occ upgrade
+systemctl reload php8.4-fpm   # with your version of PHP; with mod_php: systemctl reload apache2
 ```
+
+**Official container**, here with the name `nextcloud`
+
+```sh
+docker cp nemux_talk.tar.gz nextcloud:/tmp/
+docker exec nextcloud sh -c 'mkdir /tmp/nemux_new \
+  && tar -xzf /tmp/nemux_talk.tar.gz -C /tmp/nemux_new \
+  && chown -R www-data: /tmp/nemux_new \
+  && mv custom_apps/nemux_talk /tmp/nemux_talk.old \
+  && mv /tmp/nemux_new/nemux_talk custom_apps/'
+docker exec -u www-data nextcloud php occ upgrade
+docker exec nextcloud apache2ctl graceful   # image with fpm: docker exec nextcloud sh -c 'kill -USR2 1'
+docker cp nextcloud:/tmp/nemux_talk.old ./nemux_talk.old   # the container forgets /tmp
+```
+
+The reload matters: PHP often looks for changed files only once a minute, and would mix the old and the new version until then. It does not interrupt anybody.
+
+Then look at it: `occ status` must say `needsDbUpgrade: false` and `maintenance: false`.
+
+The old folder must not stay in `custom_apps`, not even with another name. There is no command that updates only this app from a file: `occ app:update` works for apps from the App Store.
 
 Open windows show "An update is ready" and change when the person agrees. Notifications keep working.
 
-### From alpha 1 to alpha 2
+### To beta 1
 
-Nothing to do besides the steps above. The update adds one table for the [numbers of the delivery](admin/diagnostics.md), `oc_nemux_push_stats`, and changes no other. Subscriptions, server key, name, colour and icon stay. The uploaded logo of alpha 1 becomes the app icon; a separate logo for the inside of the app is optional.
+From alpha 1 or alpha 2, with the steps above. Nothing else to do: no change of the database since alpha 2, and subscriptions, server key, branding, groups, switches and the settings of each person stay. CI updates both published alphas and compares them.
+
+A theme, a volume and a soft ringtone that somebody has chosen in alpha 2 are taken over. The default sounds are new.
+
+### From alpha 1
+
+The update adds one table for the [numbers of the delivery](admin/diagnostics.md), `oc_nemux_push_stats`, and changes no other. Subscriptions, server key, name, colour and icon stay. The uploaded logo of alpha 1 becomes the app icon; a separate logo for the inside of the app is optional.
 
 `occ upgrade` also runs the updates of other apps that wait for it.
 
@@ -54,7 +86,7 @@ chown -R www-data: custom_apps/nemux_talk
 sudo -u www-data php occ app:enable nemux_talk
 ```
 
-This deletes the push subscriptions. Every device registers again when Nemux Talk is opened there. The branding stays; alpha 1 ignores the fields that it does not know. Conversations and files are not affected, they belong to Talk.
+Reload PHP as above. This deletes the push subscriptions. Every device registers again when Nemux Talk is opened there. The branding stays; older versions ignore the fields that they do not know, and use their own default for a theme that they do not have. Conversations and files are not affected, they belong to Talk.
 
 To keep the subscriptions as well, restore the tables `oc_nemux_push_subs`, `oc_nemux_push_queue`, `oc_nemux_push_calls`, the rows of `nemux_talk` in `oc_appconfig`, and the old folder from the backup instead of removing the app.
 

@@ -53,7 +53,11 @@ install_app() {
     if [ -d custom_apps/nemux_talk ]; then mv custom_apps/nemux_talk /tmp/new/old; fi
     mv custom_apps/.nemux_talk-new custom_apps/nemux_talk' <"$1"
   occ upgrade >/dev/null || true
-  occ app:enable nemux_talk
+  # PHP looks for changed files only once a minute.
+  docker exec nemux-nextcloud sh -c 'if command -v apache2ctl >/dev/null; then apache2ctl graceful; else kill -USR2 1; fi'
+  wait_for nemux-nextcloud curl -sf http://localhost/status.php
+  # Enabling it again would lift a limit to groups.
+  case "$(occ config:app:get nemux_talk enabled || true)" in '' | no) occ app:enable nemux_talk ;; esac
   occ config:app:set nemux_talk push_hosts --value localhost:8443
 }
 

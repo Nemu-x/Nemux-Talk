@@ -4,6 +4,36 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [0.1.0-beta.1] - 2027-01-01
+
+Alpha 2 has worked on a real server, with calls, sound and notifications on desktop and phone. This version keeps all of that and is about everyday use. Nobody has tried it on physical devices yet, see the [checklist](https://github.com/Nemu-x/Nemux-Talk/blob/main/docs/testing/manual-beta1-checklist.md).
+
+### Added
+
+- Ten themes with small previews, among them Graphite, Nord, Forest, Lavender, Enterprise and one that follows Nextcloud
+- Accent colours to choose from, or any other by picker, HEX and RGB, with a hint about the contrast
+- Density, roundness of messages, size of pictures, grouping, pattern behind conversations, reset
+- Six sound profiles with ten sounds each, three volumes, previews and mute. All sounds are new
+- For administrators: default theme, suggested accent colours, previews for desktop and phone
+- "Mark as read" in notifications, and the icon of the organisation
+- In a call: microphone, camera and loudspeaker, full screen, hints about a lost or weak connection
+- Emoji in groups, a list of conversations with adjustable width, Alt and the arrow keys between conversations
+
+### Changed
+
+- Settings are in sections for each topic, for people and for administrators
+- The back button of a phone closes what is open first. During a call it makes the call small instead of leaving it
+- The place in a conversation and in the list is remembered
+- An open window that rings already makes the notification of the same call silent
+- Exported brandings have version 2. Version 1 can still be imported
+
+### Fixed
+
+- Wrong colours for a moment at the start
+- Notifications of calls that were over could stay
+- Text with too little contrast on some accent colours
+
+
 ## [0.1.0-alpha.2] - 2027-01-01
 
 Calls are the topic of this version, after the first test on a real server. Nobody has tried it on physical devices yet, see the [checklist](https://github.com/Nemu-x/Nemux-Talk/blob/main/docs/testing/manual-alpha2-checklist.md).

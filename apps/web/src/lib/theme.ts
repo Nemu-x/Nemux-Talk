@@ -106,12 +106,14 @@ export function tokens(id: PaletteId, accentColor = ''): Record<string, string> 
   const dark = base.scheme === 'dark'
   const { fill, on } = fillOf(accent)
   const bubble = tint(base.text, accent, base.bubble, dark ? 0.3 : 0.16)
+  const navActive = mix(accent, base.nav, 0.15)
   const selected = tint(base.text, accent, base.sidebar, dark ? 0.26 : 0.14)
   return {
     '--bg': base.bg,
     '--nav': base.nav,
     '--nav-text': base.navText,
-    '--nav-current': readableText(accent, base.nav),
+    '--nav-active': navActive,
+    '--nav-current': readableText(accent, base.nav, navActive),
     '--sidebar': base.sidebar,
     '--surface': base.surface,
     '--surface-2': base.raised,

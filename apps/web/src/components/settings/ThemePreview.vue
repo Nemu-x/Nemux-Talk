@@ -20,7 +20,7 @@ defineProps<{ look: Record<string, string> }>()
         <span class="bubble own"><b /></span>
         <span class="bubble short"><small /></span>
       </span>
-      <span class="field"><i /></span>
+      <span class="input"><i /></span>
     </span>
   </span>
 </template>
@@ -171,7 +171,7 @@ small {
 .bubble.short {
   width: 40%;
 }
-.field {
+.input {
   display: flex !important;
   justify-content: flex-end;
   align-items: center;
@@ -181,7 +181,7 @@ small {
   border-radius: 8px;
   background: var(--surface-2);
 }
-.field i {
+.input i {
   width: 11px;
   height: 11px;
   border-radius: 50%;

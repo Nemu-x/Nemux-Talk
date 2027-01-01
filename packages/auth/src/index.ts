@@ -112,7 +112,9 @@ export function parseConfig(raw: unknown, fallbackBase: string): AppConfig {
     appBase: base.endsWith('/') ? base : `${base}/`,
     frontController: input.frontController === true,
     nextcloudColor:
-      typeof input.nextcloudColor === 'string' && COLOR.test(input.nextcloudColor) ? input.nextcloudColor : '',
+      typeof input.nextcloudColor === 'string' && COLOR.test(input.nextcloudColor)
+        ? input.nextcloudColor
+        : '',
     features: Object.fromEntries(
       Object.keys(defaultFeatures).map((name) => [name, features[name] !== false]),
     ) as Features,
@@ -122,7 +124,10 @@ export function parseConfig(raw: unknown, fallbackBase: string): AppConfig {
       primaryColor: COLOR.test(color) ? color : defaultBranding.primaryColor,
       accents:
         typeof brand.accents === 'string'
-          ? brand.accents.split(',').filter((item) => COLOR.test(item)).slice(0, 8)
+          ? brand.accents
+              .split(',')
+              .filter((item) => COLOR.test(item))
+              .slice(0, 8)
           : [],
       theme: BRAND_THEMES.find((name) => name === brand.theme) ?? defaultBranding.theme,
       welcomeTitle: text(brand.welcomeTitle),

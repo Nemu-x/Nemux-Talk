@@ -29,13 +29,14 @@ The push service of a browser cannot be used in CI. [`push-receiver.ts`](../test
 | Click opens the right conversation in the existing window | E2E |
 | New version of the worker, `pushsubscriptionchange` | E2E |
 | New server key | integration |
+| Mark as read, calls that are over, declined in the app | E2E |
 | Removal without effect on others | lifecycle |
 
 **Not proven by this:** that a push reaches a phone with a locked screen. See the [device matrix](testing/webpush-device-matrix.md).
 
 ## Other apps stay as they are
 
-`tests/lifecycle` starts without Nemux Talk and takes a [snapshot](../tests/support/snapshot.ts): every script and manifest that other apps serve (byte for byte), their push subscriptions, tables, settings, background jobs, all files outside of `custom_apps/nemux_talk`, and Nextcloud's own integrity check. Then it installs the published archive of alpha 1, sets a branding, registers a device and updates to the current version. After installing, updating, limiting to a group, disabling, removing and installing again, the snapshot has to be the same. The old subscription, the key, the icons and the identity of the installed app have to survive the update. Nextcloud's own push has to arrive after each step.
+`tests/lifecycle` starts without Nemux Talk and takes a [snapshot](../tests/support/snapshot.ts): every script and manifest that other apps serve (byte for byte), their push subscriptions, tables, settings, background jobs, all files outside of `custom_apps/nemux_talk`, and Nextcloud's own integrity check. Then it installs a published older version (alpha 2, in a job of its own alpha 1), with a branding, switches, a group, conversations, a file and a registered device, and updates to the current version. After installing, updating, limiting to a group, disabling, removing and installing again, the snapshot has to be the same. The old subscription, the key, the icons and the identity of the installed app have to survive the update. Nextcloud's own push has to arrive after each step.
 
 In the same steps, Talk itself has to send, edit and react to messages and start and end a call. Two official clients in real browsers have to hear each other before the installation, after it and after the removal, direct and with the High Performance Backend.
 
@@ -60,6 +61,7 @@ Real browsers with generated pictures and beeps, real connections, a real backen
 | The other side hangs up: Nemux Talk, or the official client | ✓ | ✓ | ✓ |
 | Muting gives silence, unmuting gives sound, another microphone | ✓ | ✓ | ✓ |
 | Network away for 8 seconds | ✓ | ✓ | ✓ |
+| Rings once at a time, and is silent afterwards | ✓ | ✓ | ✓ |
 | Caller gives up, call is declined | ✓ | ✓ | ✓ |
 | The other window is closed during a call | ✓ | ✓ | ✓ |
 | The other browser is gone without a word | ✓ | ✓ | |
@@ -73,7 +75,11 @@ The Android, iOS and desktop clients of Talk have not been tested against Nemux 
 
 ## Pictures
 
-Every E2E run keeps pictures of the interface for two weeks: open the run, then the artifacts `screenshots-…`. They are for people to look at and are not compared automatically.
+The project `visual` takes pictures of conversations, settings, themes, sounds, calls and the administration, on a desktop and a phone, in light and dark. It compares them with the ones in [`tests/visual`](../tests/visual), and a difference of more than 1.5 % of the pixels fails. Times and video are covered up.
+
+After a wanted change, start the workflow [Maintenance](../.github/workflows/maintenance.yml), **look at** the artifact `pictures`, and commit it. All pictures of a run are also in its artifacts `screenshots-…` for two weeks.
+
+Contrast of text and sideways scrolling are measured in every theme by `app.spec.ts`.
 
 ## On your machine
 

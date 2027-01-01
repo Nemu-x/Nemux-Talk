@@ -279,8 +279,8 @@ export async function connectPush(page: Page, receiver: PushReceiver): Promise<D
 }
 
 /** Remembers every sound that the page plays, because nobody in CI can hear them. */
-export const watchSounds = (context: BrowserContext): Promise<void> =>
-  context.addInitScript(() => {
+export async function watchSounds(context: BrowserContext): Promise<void> {
+  await context.addInitScript(() => {
     const played: { at: number; seconds: number; gain: number }[] = []
     const gains = new WeakMap<AudioNode, AudioNode>()
     const connect = AudioNode.prototype.connect as (target: AudioNode) => AudioNode
@@ -297,6 +297,7 @@ export const watchSounds = (context: BrowserContext): Promise<void> =>
     }
     Object.assign(window, { playedSounds: played })
   })
+}
 export const sounds = (page: Page) =>
   page.evaluate(
     () =>
@@ -346,7 +347,9 @@ export const paleTexts = (page: Page, minimum = 4.5): Promise<string[]> =>
         if (layers.at(-1)![3] === 1) break
       }
       if (picture) continue
-      const background = layers.reverse().reduce((below, top) => over(top, below), [255, 255, 255, 1] as Color)
+      const background = layers
+        .reverse()
+        .reduce((below, top) => over(top, below), [255, 255, 255, 1] as Color)
       const color = over(parse(getComputedStyle(element).color), background)
       const [high, low] = [light(color), light(background)].sort((a, b) => b - a) as [number, number]
       const ratio = (high + 0.05) / (low + 0.05)

@@ -168,7 +168,12 @@ it('keeps its data and everything else when it is updated', async () => {
     await post('branding', form)
     await post('logo', image('logo'))
   } else {
-    const values = { ...colors, theme: 'amoled', welcomeText: 'One\nTwo', legalUrl: 'https://example.com/legal' }
+    const values = {
+      ...colors,
+      theme: 'amoled',
+      welcomeText: 'One\nTwo',
+      legalUrl: 'https://example.com/legal',
+    }
     await post('branding', JSON.stringify({ values }), 'application/json')
     await post('images/icon', image('icon'))
     await post('images/logo', image('logo'))

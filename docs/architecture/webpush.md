@@ -99,6 +99,8 @@ JSON with `v: 1` and a type `t`.
 
 A notification of a call opens the conversation with `?call=1`. The page then asks the server whether the call still exists, before it rings.
 
+Notifications of messages have the action `read`. The worker asks who is signed in, and then sends the request of Talk that marks the conversation as read. Notifications of calls carry the time when they end, and any later push closes the ones that are over. [What people see](../notifications.md).
+
 The worker builds addresses from the checked conversation token only. A pushed address would be ignored.
 
 ## The service worker stays in its corner

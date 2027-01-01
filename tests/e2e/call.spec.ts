@@ -234,6 +234,9 @@ test('goes on in a phone when somebody goes back', async ({ browser }) => {
   await page.getByTestId('call-devices').click()
   await expect(page.getByTestId('call').getByTestId('microphone')).toBeVisible()
   await page.goBack()
+  await expect(page.getByTestId('microphone'), 'first the list of devices closes').toHaveCount(0)
+  await expect(page.getByTestId('call')).not.toHaveClass(/minimized/)
+  await page.goBack()
   await expect(page.getByTestId('call')).toHaveClass(/minimized/)
   await expect(page.getByTestId('composer'), 'the conversation is there').toBeVisible()
   const [bar, back] = [page.getByTestId('call'), page.getByTestId('chat-back')]

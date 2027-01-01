@@ -81,7 +81,9 @@ const percent = (value: number) => Math.round(value * 100)
       tabindex="0"
       :aria-label="t('settings.color.area')"
       :aria-valuenow="percent(hsv[1])"
-      :aria-valuetext="t('settings.color.value', { saturation: percent(hsv[1]), brightness: percent(hsv[2]) })"
+      :aria-valuetext="
+        t('settings.color.value', { saturation: percent(hsv[1]), brightness: percent(hsv[2]) })
+      "
       data-testid="color-area"
       :style="{ backgroundColor: fromHsv([hsv[0], 1, 1]) }"
       @pointerdown="drag"
@@ -134,7 +136,9 @@ const percent = (value: number) => Math.round(value * 100)
       }}</span>
       <p class="small" role="status" data-testid="color-contrast" :data-good="visible >= 3">
         <component :is="visible >= 3 ? Check : TriangleAlert" :size="16" aria-hidden="true" />
-        {{ t(visible >= 3 ? 'settings.color.good' : 'settings.color.adapted', { ratio: visible.toFixed(1) }) }}
+        {{
+          t(visible >= 3 ? 'settings.color.good' : 'settings.color.adapted', { ratio: visible.toFixed(1) })
+        }}
       </p>
     </div>
   </div>

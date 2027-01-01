@@ -202,8 +202,12 @@ worker.addEventListener('notificationclick', (event) => {
 /** The same request that the app sends when somebody opens the conversation. */
 async function markRead(room: string): Promise<boolean> {
   try {
-    const { nextcloudRoot } = await loadPreferences()
-    await workerHttp(nextcloudRoot).ocs('POST', `/apps/spreed/api/v1/chat/${encodeURIComponent(room)}/read`)
+    const { nextcloudRoot, owner } = await loadPreferences()
+    const http = workerHttp(nextcloudRoot)
+    // Somebody else may have signed in since the notification came.
+    const { data } = await http.ocs<{ id: string }>('GET', '/cloud/user')
+    if (!owner || data.id !== owner) return false
+    await http.ocs('POST', `/apps/spreed/api/v1/chat/${encodeURIComponent(room)}/read`)
     await tell({ type: 'push-received' })
     return true
   } catch {

@@ -37,7 +37,7 @@ describe('themes', () => {
         ['--muted', ['--bg', '--sidebar', '--surface', '--surface-2', '--bubble']],
         ['--link', ['--bg', '--sidebar', '--surface', '--surface-2', '--hover', '--bubble']],
         ['--nav-text', ['--nav']],
-        ['--nav-current', ['--nav']],
+        ['--nav-current', ['--nav', '--nav-active']],
         ['--own-text', ['--own']],
         ['--own-muted', ['--own']],
         ['--own-link', ['--own']],
@@ -86,5 +86,7 @@ it('offers only real colours of the organisation', () => {
   )
   expect(branding).toMatchObject({ accents: ['#aa3300', '#00AA11'], theme: 'nord' })
   expect(nextcloudColor).toBe('')
-  expect(parseConfig({ branding: { accents: Array(20).fill('#123456').join() } }, '/').branding.accents).toHaveLength(8)
+  expect(
+    parseConfig({ branding: { accents: Array(20).fill('#123456').join() } }, '/').branding.accents,
+  ).toHaveLength(8)
 })

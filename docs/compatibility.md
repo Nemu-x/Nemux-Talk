@@ -11,7 +11,7 @@ What has been verified, and by what. "CI" means the automated tests in [Testing]
 | Notifications | 7.0.1 | CI, both kinds of push next to each other |
 | PHP | 8.2 to 8.5 | Version of the official container with Apache and `mod_php`, and with Nginx and PHP-FPM: CI. 8.2 and 8.5: syntax |
 | PostgreSQL | 17 | CI |
-| MySQL | 8.0 | CI: integration, installation, update from alpha 1, removal. By hand with 8.0.42 |
+| MySQL | 8.0 | CI: integration, installation, update from alpha 2, removal. By hand with 8.0.42 |
 | MariaDB, SQLite | | not tested |
 | High Performance Backend | 2.2.1 with Janus | CI |
 | TURN | coturn 4.19.2, UDP | CI. TURN over TLS: not tested |
@@ -25,12 +25,23 @@ What has been verified, and by what. "CI" means the automated tests in [Testing]
 | Browser | Chats and settings | Calls | Push |
 | --- | --- | --- | --- |
 | Chromium | CI | CI, with generated sound and picture | CI with a stand-in for the push service |
-| Firefox | CI | CI, with generated sound, also together with Chromium | not tested |
+| Firefox | CI | CI, with generated sound, also together with Chromium | on Android by hand |
 | WebKit, the engine of Safari | CI | not tested | not tested |
-| Android | CI in the size of a phone, on a desktop engine | by hand with alpha 1 in Firefox: calls are set up, [the other side was not heard](architecture/audio-pipeline.md) | by hand in Firefox: messages and calls, also with the app closed |
+| Android | CI in the size of a phone, on a desktop engine | by hand with alpha 2: incoming and outgoing, with sound in both directions | by hand with alpha 1 and 2: messages and calls, also with the app closed |
 | iPhone | CI in the size of a phone, on a desktop engine | not tested | not tested |
 
-**On physical devices** nobody has tried alpha 2 yet. What to do is in the [checklist](testing/manual-alpha2-checklist.md) and the [device matrix](testing/webpush-device-matrix.md).
+**On physical devices** nobody has tried beta 1 yet. What to do is in the [checklist](testing/manual-beta1-checklist.md) and the [device matrix](testing/webpush-device-matrix.md).
+
+## Tested by hand with alpha 2
+
+Reported by the owner of the project, on the same real server as below: Nextcloud 34.0.7, Talk 24.0.11, existing High Performance Backend, STUN and TURN servers.
+
+- Update from alpha 1, with settings and the limit to groups kept
+- Calls in both directions with sound, on desktop and phone. Hanging up ends a one-to-one call for both
+- Notifications for messages and calls with the app closed, and the ringtone with the app open
+- The official Talk next to it
+
+These results are the reason why this version is called a beta. Versions of browsers and systems were not written down, and iOS was not part of it.
 
 ## Tested by hand with alpha 1
 
@@ -45,7 +56,7 @@ On a real server, limited to a group of two people: Nextcloud 34.0.7, Talk 24.0.
 | | After the phone hung up, the desktop kept waiting | [Fixed](architecture/call-lifecycle.md), test in CI |
 | | No ringtone, only a small banner, no way back to Nextcloud | Added |
 
-iOS was not tested.
+iOS was not tested. Alpha 2 has confirmed the first three rows of the last column on that server.
 
 ## Other clients in the same call
 

@@ -187,7 +187,9 @@ test('declining in the app also ends the notification', async ({ page }) => {
   await page.goto(`${ROOT}/index.php/settings/user`)
   await alice.api.joinRoom(token)
   await alice.api.joinCall(token, 3)
-  await expect.poll(async () => (await notifications(page)).map((item) => item.tag)).toEqual([`call:${token}`])
+  await expect
+    .poll(async () => (await notifications(page)).map((item) => item.tag))
+    .toEqual([`call:${token}`])
   await elsewhere(page)
   await page.getByTestId('decline-call').click()
   await expect.poll(() => notifications(page)).toEqual([])

@@ -16,7 +16,17 @@ import {
   RoomType,
   type ThreadInfo,
 } from '@nemux/shared'
-import { type Component, computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
+import {
+  type Component,
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  shallowRef,
+  useTemplateRef,
+  watch,
+} from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AvatarImage from '../components/AvatarImage.vue'
 import ChatComposer from '../components/ChatComposer.vue'
@@ -162,7 +172,8 @@ async function returnTo(token: string, thread?: number): Promise<boolean> {
   if (!element || !row || chat.token !== token) return !(atBottom.value = true)
   // The first time the heights of the rows above are only estimated.
   for (let round = 0; round < 3; round++) {
-    element.scrollTop += row.getBoundingClientRect().top - element.getBoundingClientRect().top - position.offset
+    element.scrollTop +=
+      row.getBoundingClientRect().top - element.getBoundingClientRect().top - position.offset
     await new Promise((resolve) => requestAnimationFrame(resolve))
   }
   atBottom.value = false
@@ -671,7 +682,11 @@ header {
 }
 /* The pattern belongs to the window, so scrolling does not paint it again. */
 :root[data-wallpaper='dots'] .scroller {
-  background: radial-gradient(circle, color-mix(in srgb, var(--text) 11%, transparent) 1.3px, transparent 1.6px)
+  background: radial-gradient(
+      circle,
+      color-mix(in srgb, var(--text) 11%, transparent) 1.3px,
+      transparent 1.6px
+    )
     0 0 / 22px 22px;
 }
 :root[data-wallpaper='waves'] .scroller {

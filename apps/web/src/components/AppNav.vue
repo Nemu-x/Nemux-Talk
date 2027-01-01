@@ -79,7 +79,7 @@ a:hover {
 a.current {
   color: var(--nav-current);
   font-weight: 600;
-  background: color-mix(in srgb, var(--nav-current) 15%, var(--nav));
+  background: var(--nav-active);
 }
 a.outside:not(a.outside + a.outside) {
   margin-top: auto;

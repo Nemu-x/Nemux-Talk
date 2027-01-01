@@ -20,7 +20,11 @@ const settings = useSettings()
 const sounds = useSounds()
 const canVibrate = 'vibrate' in navigator
 /** What the volume of a group sounds like. */
-const EXAMPLE: Record<VolumeName, SoundName> = { ringtone: 'ringtone', messages: 'message', calls: 'connected' }
+const EXAMPLE: Record<VolumeName, SoundName> = {
+  ringtone: 'ringtone',
+  messages: 'message',
+  calls: 'connected',
+}
 
 const playing = ref<SoundName | ''>('')
 let timer: ReturnType<typeof setTimeout> | undefined

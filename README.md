@@ -6,7 +6,7 @@ A modern, privacy-first, self-hosted PWA messenger powered by Nextcloud Talk.
 
 Nemux Talk is a different client for the Talk app that already runs on your server. It uses the same accounts, conversations, files, permissions, calls and High Performance Backend. Nothing is migrated, and the official web, desktop and mobile clients keep working next to it.
 
-> **Alpha.** Use it to try it out, not as your only client. [What is tested, and what is not](docs/compatibility.md).
+> **Beta.** Messages, calls with sound and notifications work on a real server, on desktop and phone. iPhone, other logins and some clients have not been tried. Keep the official Talk next to it. [What is tested, and what is not](docs/compatibility.md).
 
 <p align="center">
   <img src="docs/images/desktop.png" alt="A group conversation on a desktop, in the light theme" height="380">
@@ -19,7 +19,8 @@ Nemux Talk is a different client for the Talk app that already runs on your serv
 - Files from the device or from Nextcloud, with previews and upload progress
 - Audio and video calls and screen sharing, peer to peer or through the High Performance Backend, with ringtones and a page for incoming calls
 - Notifications for messages and calls while the app is closed, encrypted for your browser and sent by your own server
-- Installs on phones and desktops; light, dark and AMOLED themes; English and Russian
+- Installs on phones and desktops; English and Russian
+- Ten [themes](docs/themes.md) with any accent colour, density and text size; six [sound profiles](docs/sounds.md)
 - Own name, icon, colours and texts, switches for features, and a page with the state of the server for administrators. All of it is free
 - No telemetry, no extra service, no account anywhere else
 
@@ -38,7 +39,7 @@ php occ app:enable nemux_talk
 
 Open **Nemux Talk** in the app menu and install it from the menu of your browser. On iPhone and iPad: Share, then "Add to Home Screen".
 
-[Installation, updates and rollback](docs/installation.md) · [Notifications](docs/admin/notifications.md), [branding](docs/admin/branding.md) and [diagnostics](docs/admin/diagnostics.md) for administrators · [Reverse proxy and container](docs/deployment.md)
+[Installation, updates and rollback](docs/installation.md) · [Troubleshooting](docs/troubleshooting.md) · [Notifications](docs/admin/notifications.md), [branding](docs/admin/branding.md) and [diagnostics](docs/admin/diagnostics.md) for administrators · [Reverse proxy and container](docs/deployment.md)
 
 ## It stays in its own corner
 
@@ -46,7 +47,7 @@ The service worker is limited to the path of Nemux Talk. The app does not change
 
 ## Documentation
 
-[Architecture](docs/architecture.md) · [Web Push](docs/architecture/webpush.md) · [Security model](docs/security-model.md) · [Compatibility](docs/compatibility.md) · [Comparison with other projects](docs/competitive-analysis.md) · [Testing](docs/testing.md) · [Roadmap](ROADMAP.md) · [Contributing](CONTRIBUTING.md) · [Security policy](SECURITY.md)
+[Architecture](docs/architecture.md) · [What to expect from notifications](docs/notifications.md) · [Web Push](docs/architecture/webpush.md) · [Security model](docs/security-model.md) · [Compatibility](docs/compatibility.md) · [Comparison with other projects](docs/competitive-analysis.md) · [Testing](docs/testing.md) · [Roadmap](ROADMAP.md) · [Contributing](CONTRIBUTING.md) · [Security policy](SECURITY.md)
 
 ## Use of AI
 

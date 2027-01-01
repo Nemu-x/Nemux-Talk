@@ -30,7 +30,11 @@ export const vFocusInside: Directive<HTMLElement> = {
     const state = before.get(element)
     if (!state) return
     element.removeEventListener('keydown', state.keep)
-    if (state.from instanceof HTMLElement && state.from.isConnected && document.activeElement === document.body)
+    if (
+      state.from instanceof HTMLElement &&
+      state.from.isConnected &&
+      document.activeElement === document.body
+    )
       state.from.focus({ preventScroll: true })
   },
 }

@@ -34,7 +34,7 @@ Nextcloud shows its own login page, with whatever is set up there. Nemux Talk ne
 | Forged request from another site | CSRF token and same-site cookies of Nextcloud |
 | Request to an internal address through the server | No proxy and no fetching of addresses. The only outgoing requests are pushes to [allowed hosts](security/webpush-threat-model.md) |
 | Interference with other apps | Worker, caches, routes and tables are limited to Nemux Talk. CI checks that |
-| Malicious branding, also in an imported file | Only administrators. Text, colours, `https` links, and PNG pictures that are decoded and drawn again, with limits for bytes and pixels before decoding. Unknown fields are refused. No scripts, no CSS, no SVG |
+| Malicious branding, also in an imported file | Only administrators. Text, colours, names of bundled themes, `https` links, and PNG pictures that are decoded and drawn again, with limits for bytes and pixels before decoding. Unknown fields are refused. No scripts, no CSS, no SVG |
 | Secrets in a report for support | Reports are put together from a fixed list of numbers and states. Addresses and tokens in messages of errors are removed |
 | Camera or microphone without asking | Used only after joining a call. Accepting a call starts without camera, unless the person has chosen otherwise. Both are released when the call ends, for every reason |
 | Data left on the device | Messages and files are not stored. Drafts and settings are deleted when signing out |

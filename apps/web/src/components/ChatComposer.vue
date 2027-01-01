@@ -32,7 +32,8 @@ closeWithBack(
   () => (panel.value = null),
 )
 const outside = (event: Event) => {
-  if (panel.value && panel.value !== 'files' && !root.value?.contains(event.target as Node)) panel.value = null
+  if (panel.value && panel.value !== 'files' && !root.value?.contains(event.target as Node))
+    panel.value = null
 }
 onMounted(() => document.addEventListener('pointerdown', outside))
 onBeforeUnmount(() => document.removeEventListener('pointerdown', outside))

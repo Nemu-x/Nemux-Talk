@@ -17,8 +17,11 @@ declare(strict_types=1);
 	<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 	<meta name="color-scheme" content="light dark">
 	<meta name="theme-color" content="<?php p($_['brand']['primaryColor']); ?>">
+<?php // For up to a minute after an update, PHP can still have the old controller in its cache. ?>
+<?php if (isset($_['boot'], $_['themes'])): ?>
 	<meta name="nemux-themes" content="<?php p($_['themes']); ?>">
 	<?php emit_script_tag('', $_['boot']); ?>
+<?php endif; ?>
 	<meta name="apple-mobile-web-app-capable" content="yes">
 	<meta name="apple-mobile-web-app-title" content="<?php p($_['brand']['name']); ?>">
 	<title><?php p($_['brand']['name']); ?></title>

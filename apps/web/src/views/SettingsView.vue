@@ -35,7 +35,9 @@ function onScroll() {
   if (!element) return
   const line = element.getBoundingClientRect().top + 120
   const end = element.scrollTop + element.clientHeight >= element.scrollHeight - 4
-  const seen = sections.filter(({ name }) => document.getElementById(name)!.getBoundingClientRect().top <= line)
+  const seen = sections.filter(
+    ({ name }) => document.getElementById(name)!.getBoundingClientRect().top <= line,
+  )
   current.value = (end ? sections.at(-1) : (seen.at(-1) ?? sections[0]))!.name
 }
 watch(

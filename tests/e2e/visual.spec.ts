@@ -14,10 +14,12 @@ const SIZES = { desktop: { width: 1280, height: 800 }, phone: { width: 390, heig
 async function shot(page: Page, name: string): Promise<void> {
   await page.waitForLoadState('load')
   await page.waitForTimeout(700)
-  const picture = { animations: 'disabled', mask: [page.locator('time, video, .day, [role=timer]')] } as const
   mkdirSync('build/screenshots', { recursive: true })
   await page.screenshot({ path: `build/screenshots/${name}.png`, animations: 'disabled' })
-  await expect.soft(page).toHaveScreenshot(`${name}.png`, { ...picture, maxDiffPixelRatio: 0.015 })
+  await expect.soft(page).toHaveScreenshot(`${name}.png`, {
+    mask: [page.locator('time, video, .day, [role=timer]')],
+    maxDiffPixelRatio: 0.015,
+  })
 }
 async function both(page: Page, name: string): Promise<void> {
   const before = page.viewportSize()!
@@ -139,9 +141,10 @@ test('the page of the administrator', async ({ browser }) => {
   await page.goto(`${ROOT}/index.php/settings/admin/nemux_talk`)
   const branding = page.locator('#nemux-branding')
   await expect(page.locator('[data-report=versions] dd').first()).toBeVisible()
-  await branding.scrollIntoViewIfNeeded()
-  await branding.screenshot({ path: 'build/screenshots/admin-branding.png' })
-  await expect.soft(branding.locator('.previews')).toHaveScreenshot('admin-previews.png', {
-    maxDiffPixelRatio: 0.015,
-  })
+  await branding.evaluate((element) => element.scrollIntoView())
+  await page.screenshot({ path: 'build/screenshots/admin-branding.png' })
+  const previews = await branding.locator('.screen:visible').all()
+  expect(previews, 'desktop and phone, light and dark').toHaveLength(4)
+  for (const [index, preview] of previews.entries())
+    await expect.soft(preview).toHaveScreenshot(`admin-preview-${index + 1}.png`, { maxDiffPixelRatio: 0.015 })
 })

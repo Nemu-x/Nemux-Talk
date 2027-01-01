@@ -10,6 +10,12 @@ Nemux Talk is licensed under AGPL-3.0-or-later. It contains or was informed by t
 
 The list of push service hosts in `apps/nextcloud-app/lib/Push/PushConfig.php` started from the one in the same file.
 
+## Colours and sounds
+
+The theme Nord uses colours of the [Nord palette](https://github.com/nordtheme/nord), MIT, Copyright (c) 2016-present Sven Greb. Some of them are changed for a better contrast.
+
+All sounds were written for Nemux Talk and are calculated by its own code. There are no recordings or samples of others. See [docs/sounds.md](docs/sounds.md).
+
 ## Packages in the web bundle
 
 Their licence texts are part of every release, in `web/LICENSES.txt` of the app archive.

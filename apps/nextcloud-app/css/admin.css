@@ -95,6 +95,7 @@
 #nemux-talk-admin .phone .screen {
   flex-direction: column;
   width: 150px;
+  height: 270px;
   border-radius: 20px;
 }
 #nemux-talk-admin .nav {

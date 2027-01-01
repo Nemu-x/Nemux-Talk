@@ -7,7 +7,7 @@ For maintainers.
 | | Alpha and beta (`-alpha.N`, `-beta.N`) | Stable, and everything for the App Store |
 | --- | --- | --- |
 | All automated checks | required | required |
-| [Security review](security/review-0.1.0-alpha.2.md) that names every changed sensitive file | required | required |
+| [Security review](security/review-0.1.0-beta.1.md) that names every changed sensitive file | required | required |
 | Approval of the owner | in the review, for the sensitive changes | the same, and again in GitHub before publishing |
 | Tests by people on real devices | after the release | before, written down in `docs/testing/acceptance-<version>.md`, nothing open |
 | Signed | no | required |
@@ -21,7 +21,7 @@ For maintainers.
 2. Rename "Unreleased" in `CHANGELOG.md` to the version and the date.
 3. Write `docs/security/review-<version>.md`: what changed, which test proves it, what was found, what remains, and what the owner has to decide. Ask for the approval.
 4. Merge to `main`, and wait until every workflow is green.
-5. Tag: `git tag v0.1.0-alpha.2 && git push origin v0.1.0-alpha.2`
+5. Tag: `git tag v0.1.0-beta.1 && git push origin v0.1.0-beta.1`
 
 The workflow [Release](../.github/workflows/release.yml) repeats all checks for the tag. It publishes only the archive that was tested, compared byte for byte:
 
@@ -34,7 +34,7 @@ The workflow [Release](../.github/workflows/release.yml) repeats all checks for 
 | `SHA256SUMS` | Checksums |
 | `ghcr.io/nemu-x/nemux-talk` | Image for amd64 and arm64, with SBOM and provenance |
 
-Afterwards it downloads the release again, checks sums and origin, and updates, removes and installs it on a temporary server. There is no `1.0.0` before the list in the [roadmap](../ROADMAP.md) is done.
+Afterwards it downloads the release again, checks sums and origin, and updates, removes and installs it on a temporary server. **Alpha** means that important things have only been seen in CI. **Beta** means that messages, calls and notifications have worked on a real server with real devices, and that the rest is about finish and breadth. There is no `1.0.0` before the list in the [roadmap](../ROADMAP.md) is done.
 
 ## Nextcloud App Store
 

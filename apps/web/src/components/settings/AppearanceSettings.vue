@@ -34,7 +34,9 @@ const isCustom = computed(
       !known.value.includes(settings.values.accent)),
 )
 /** Without an accent of the organisation both would be the same. */
-const hasBrandAccent = computed(() => settings.look('dark')['--accent'] !== settings.look('dark', 'theme')['--accent'])
+const hasBrandAccent = computed(
+  () => settings.look('dark')['--accent'] !== settings.look('dark', 'theme')['--accent'],
+)
 function pick(color: string) {
   settings.values.accent = color
   custom.value = false
@@ -140,8 +142,18 @@ function reset() {
     name="density"
     :options="DENSITIES"
   />
-  <ChoiceRow v-model="settings.values.bubbles" :label="t('settings.bubbles')" name="bubbles" :options="BUBBLES" />
-  <ChoiceRow v-model="settings.values.avatars" :label="t('settings.avatars')" name="avatars" :options="AVATARS" />
+  <ChoiceRow
+    v-model="settings.values.bubbles"
+    :label="t('settings.bubbles')"
+    name="bubbles"
+    :options="BUBBLES"
+  />
+  <ChoiceRow
+    v-model="settings.values.avatars"
+    :label="t('settings.avatars')"
+    name="avatars"
+    :options="AVATARS"
+  />
   <label class="option"
     ><span>{{ t('settings.grouping') }}</span
     ><input v-model="settings.values.grouping" type="checkbox"
@@ -150,7 +162,9 @@ function reset() {
     ><span>{{ t('settings.motion') }}</span
     ><input v-model="settings.values.reducedMotion" type="checkbox"
   /></label>
-  <button class="btn" data-testid="reset-appearance" @click="reset">{{ t('settings.appearance.reset') }}</button>
+  <button class="btn" data-testid="reset-appearance" @click="reset">
+    {{ t('settings.appearance.reset') }}
+  </button>
 
   <label class="option"
     ><span>{{ t('settings.language') }}</span>

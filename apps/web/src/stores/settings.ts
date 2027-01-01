@@ -106,8 +106,7 @@ export const useSettings = defineStore('settings', () => {
   const look = (name: string, choice?: string) =>
     tokens(paletteOf(name, systemDark.value), accentFor(name, choice))
   /** Pictures of people in the size that was chosen. */
-  const avatar = (size: number) =>
-    Math.round(size * { small: 0.8, medium: 1, large: 1.18 }[values.avatars])
+  const avatar = (size: number) => Math.round(size * { small: 0.8, medium: 1, large: 1.18 }[values.avatars])
   const colors = computed(() => look(preset.value))
   const accent = computed(() => accentFor(preset.value) || palette(resolvedTheme.value).accent)
 

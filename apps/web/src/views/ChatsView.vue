@@ -14,7 +14,9 @@ const { branding } = services().config
 const settings = useSettings()
 const list = useTemplateRef<InstanceType<typeof RoomList>>('list')
 const element = () => list.value?.$el as HTMLElement | undefined
-const width = computed(() => (settings.values.sidebar ? `min(${settings.values.sidebar}px, 50vw)` : undefined))
+const width = computed(() =>
+  settings.values.sidebar ? `min(${settings.values.sidebar}px, 50vw)` : undefined,
+)
 function resize(value: number) {
   settings.values.sidebar = Math.round(Math.min(SIDEBAR.max, Math.max(SIDEBAR.min, value)))
 }

@@ -101,7 +101,11 @@ test('has the colours of the theme before the app runs', async ({ page }) => {
   await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(46, 52, 64)')
 })
 
-test('plays, mutes and remembers the sounds without telling anybody', async ({ page, context }) => {
+test('plays, mutes and remembers the sounds without telling anybody', async ({
+  page,
+  context,
+  browserName,
+}) => {
   await watchSounds(context)
   await signIn(page, 'alice', 'app/settings')
   const sent: string[] = []
@@ -109,11 +113,17 @@ test('plays, mutes and remembers the sounds without telling anybody', async ({ p
     if (request.method() !== 'GET') sent.push(`${request.method()} ${request.url()}`)
   })
   await page.getByTestId('profile-professional').check()
-  await expect.poll(async () => (await sounds(page)).length, { message: 'the ringtone of it' }).toBe(1)
+  // Firefox plays nothing on a machine without a sound card, like the ones of CI.
+  const heard = async (count: number, gain: number) => {
+    if (browserName === 'firefox') return
+    await expect.poll(async () => (await sounds(page)).length).toBe(count)
+    expect((await sounds(page)).at(-1)!.gain).toBeCloseTo(gain)
+  }
+  await heard(1, 0.8)
   await page.getByTestId('volume-messages').fill('0.2')
-  await page.getByTestId('play-message').click()
-  await expect.poll(async () => (await sounds(page)).at(-1)?.gain).toBeCloseTo(0.2)
-  await expect(page.getByTestId('play-message')).toHaveAttribute('aria-pressed', 'true')
+  await heard(2, 0.2)
+  await page.getByTestId('play-mention').click()
+  await heard(3, 0.2)
   await page.getByTestId('sounds-muted').check()
   expect(sent, 'a preview is only for this device').toEqual([])
   await page.reload()
@@ -126,12 +136,14 @@ test('plays, mutes and remembers the sounds without telling anybody', async ({ p
 })
 
 test('goes back to the place where somebody was', async ({ page, isMobile }) => {
-  for (let index = 1; index <= 30; index++) await bob.send(token, `Line ${index}`)
+  const line = (index: number) => `Line ${index} of ${started}`
+  const started = Date.now()
+  for (let index = 1; index <= 30; index++) await bob.send(token, line(index))
   await signIn(page, 'alice', `app/chats`)
   const room = page.getByTestId('room').filter({ hasText: 'Bob Example' })
   await room.click()
-  await expect(page.getByTestId('message').filter({ hasText: 'Line 30' })).toBeInViewport()
-  const old = page.getByTestId('message').filter({ hasText: /^\s*Line 8\D/ })
+  await expect(page.getByTestId('message').filter({ hasText: line(30) })).toBeInViewport()
+  const old = page.getByTestId('message').filter({ hasText: line(8) })
   await old.scrollIntoViewIfNeeded()
   await expect(page.getByTestId('to-bottom')).toBeVisible()
   await page.waitForTimeout(300)
@@ -145,16 +157,19 @@ test('goes back to the place where somebody was', async ({ page, isMobile }) => 
     await expect(page).toHaveURL(/\/app\/chat\//)
     await page.getByTestId('chat-back').click()
     await expect(page.getByTestId('chat-title')).toHaveCount(0)
-  } else await page.getByTestId('nav-calls').click()
-  if (!isMobile) await page.getByTestId('nav-chats').click()
+  } else {
+    await page.getByTestId('nav-calls').click()
+    await page.getByTestId('nav-chats').click()
+  }
   await room.click()
   await expect(old).toBeInViewport()
   // A new message is more important than the old place.
   await page.getByTestId(isMobile ? 'chat-back' : 'nav-chats').click()
-  await bob.send(token, 'Something new')
-  await expect(room).toContainText('Something new', { timeout: 45_000 })
+  const news = `New at ${Date.now()}`
+  await bob.send(token, news)
+  await expect(room).toContainText(news, { timeout: 45_000 })
   await room.click()
-  await expect(page.getByTestId('message').filter({ hasText: 'Something new' })).toBeInViewport()
+  await expect(page.getByTestId('message').filter({ hasText: news })).toBeInViewport()
 })
 
 test('fits every screen', async ({ page }) => {
@@ -272,15 +287,23 @@ test('the organisation sets the default, and people decide as long as they may',
   await person.reload()
   await theme('nord')
 
-  const allowed = admin.locator('[data-feature=userThemes]')
-  await allowed.uncheck({ force: true })
-  await said('Saved')
-  await person.reload()
-  await theme('lavender')
+  // Nextcloud draws the box itself and hides the real one.
+  const allowed = admin.locator('[for=nemux-feature-userThemes]')
+  await allowed.click()
+  await expect
+    .poll(async () => {
+      await person.reload()
+      return person.locator('html').getAttribute('data-theme')
+    })
+    .toBe('lavender')
   await expect(person.getByTestId('themes')).toHaveCount(0)
-  await allowed.check({ force: true })
-  await person.reload()
-  await theme('nord')
+  await allowed.click()
+  await expect
+    .poll(async () => {
+      await person.reload()
+      return person.locator('html').getAttribute('data-theme')
+    })
+    .toBe('nord')
 
   // A branding moves with a file, and a strange file changes nothing.
   const download = page.waitForEvent('download')
