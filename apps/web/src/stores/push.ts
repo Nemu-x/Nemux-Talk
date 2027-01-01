@@ -130,10 +130,12 @@ export const usePush = defineStore('push', () => {
 
   /** Runs at every start: renews expired subscriptions, changed keys and lost ones. */
   async function synchronise(): Promise<void> {
-    await refresh()
-    if (enabled.value && support.value === 'ok' && permission.value === 'granted') {
-      await register().catch(() => undefined)
-    }
+    await exclusive(async () => {
+      await refresh()
+      if (enabled.value && support.value === 'ok' && permission.value === 'granted') {
+        await register().catch(() => undefined)
+      }
+    })
   }
 
   async function start(): Promise<void> {

@@ -109,8 +109,11 @@ test('shows a message, and a click opens the conversation in the same window', a
 
 test('hides the text when previews are off', async ({ page }) => {
   const devices = await enabled(page)
+  const saved = page.waitForResponse(
+    (response) => response.url().endsWith('/api/v1/push') && response.request().method() === 'POST',
+  )
   await page.getByTestId('push-preview').uncheck()
-  await expect(page.getByTestId('push-preview')).toBeEnabled()
+  expect((await saved).ok()).toBe(true)
   await elsewhere(page)
   await alice.send(token, 'Confidential')
   await expect.poll(() => notifications(page)).toEqual([expect.objectContaining({ body: 'New message' })])

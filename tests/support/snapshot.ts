@@ -23,8 +23,9 @@ const ROUTES = [
 
 /** Nextcloud writes config.php again for every update, so the values are compared and not the file. */
 function systemConfig(): unknown {
-  const { maintenance: _, ...values } = JSON.parse(occ('config:list', 'system')).system
-  return values
+  const { system } = JSON.parse(occ('config:list', 'system')) as { system: Record<string, unknown> }
+  delete system.maintenance
+  return system
 }
 
 /** Everything around Nemux Talk that has to be the same before and after. */
