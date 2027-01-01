@@ -278,6 +278,87 @@ export async function connectPush(page: Page, receiver: PushReceiver): Promise<D
   return devices
 }
 
+/** Remembers every sound that the page plays, because nobody in CI can hear them. */
+export const watchSounds = (context: BrowserContext): Promise<void> =>
+  context.addInitScript(() => {
+    const played: { at: number; seconds: number; gain: number }[] = []
+    const gains = new WeakMap<AudioNode, AudioNode>()
+    const connect = AudioNode.prototype.connect as (target: AudioNode) => AudioNode
+    AudioNode.prototype.connect = function (this: AudioNode, target: AudioNode) {
+      gains.set(this, target)
+      return connect.call(this, target)
+    } as typeof AudioNode.prototype.connect
+    const start = AudioBufferSourceNode.prototype.start
+    AudioBufferSourceNode.prototype.start = function (...args) {
+      const output = gains.get(this)
+      const gain = output instanceof GainNode ? output.gain.value : 1
+      played.push({ at: Date.now(), seconds: this.buffer?.duration ?? 0, gain })
+      start.apply(this, args)
+    }
+    Object.assign(window, { playedSounds: played })
+  })
+export const sounds = (page: Page) =>
+  page.evaluate(
+    () =>
+      (window as unknown as { playedSounds: { at: number; seconds: number; gain: number }[] }).playedSounds,
+  )
+
+/**
+ * Text that is too pale for its background, as a person sees it. Backgrounds with pictures
+ * are left out, and so is what cannot be used at the moment.
+ */
+export const paleTexts = (page: Page, minimum = 4.5): Promise<string[]> =>
+  page.evaluate((limit) => {
+    type Color = [number, number, number, number]
+    const canvas = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!
+    const parse = (text: string): Color => {
+      canvas.clearRect(0, 0, 1, 1)
+      canvas.fillStyle = text
+      canvas.fillRect(0, 0, 1, 1)
+      const [r, g, b, a] = canvas.getImageData(0, 0, 1, 1).data
+      return [r!, g!, b!, a! / 255]
+    }
+    const over = (top: Color, below: Color): Color => [
+      ...([0, 1, 2].map((i) => top[i]! * top[3] + below[i]! * (1 - top[3])) as [number, number, number]),
+      1,
+    ]
+    const light = (color: Color) => {
+      const [r, g, b] = color.slice(0, 3).map((channel) => {
+        const value = channel / 255
+        return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4
+      })
+      return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!
+    }
+    const found: string[] = []
+    for (const element of document.querySelectorAll<HTMLElement>('#nemux-talk *')) {
+      const text = [...element.childNodes]
+        .filter((node) => node.nodeType === Node.TEXT_NODE)
+        .map((node) => node.textContent!.trim())
+        .join('')
+      if (!/[\p{L}\p{N}]/u.test(text) || !element.checkVisibility({ opacityProperty: true })) continue
+      if (element.closest(':disabled, [aria-hidden=true], option, .preview')) continue
+      const layers: Color[] = []
+      let picture = false
+      for (let item: HTMLElement | null = element; item; item = item.parentElement) {
+        const style = getComputedStyle(item)
+        picture ||= style.backgroundImage !== 'none'
+        layers.push(parse(style.backgroundColor))
+        if (layers.at(-1)![3] === 1) break
+      }
+      if (picture) continue
+      const background = layers.reverse().reduce((below, top) => over(top, below), [255, 255, 255, 1] as Color)
+      const color = over(parse(getComputedStyle(element).color), background)
+      const [high, low] = [light(color), light(background)].sort((a, b) => b - a) as [number, number]
+      const ratio = (high + 0.05) / (low + 0.05)
+      if (ratio < limit) found.push(`${ratio.toFixed(2)} ${element.className} "${text.slice(0, 30)}"`)
+    }
+    return [...new Set(found)]
+  }, minimum)
+
+/** Everything that lies outside of the screen to the side, where nobody finds it. */
+export const overflow = (page: Page): Promise<number> =>
+  page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+
 /** What the notification centre of the system would show for Nemux Talk. */
 export const notifications = (page: Page) =>
   page.evaluate(async (scope) => {

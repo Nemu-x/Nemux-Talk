@@ -19,7 +19,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: chromium, browsers: chromium, run: --project=chromium app push files screens }
+          - { name: chromium, browsers: chromium, run: --project=chromium app push files }
+          # Against the pictures in tests/visual. Maintenance makes new ones.
+          - { name: visual, browsers: chromium, run: --project=visual --retries=0 }
           - { name: firefox, browsers: firefox, run: --project=firefox }
           - { name: webkit, browsers: webkit, run: --project=webkit --project=iphone }
           - { name: android, browsers: chromium, run: --project=android }
@@ -105,7 +107,7 @@ jobs:
           NEMUX_SERVICES: ${{ matrix.services }}
           NEMUX_ROOT: ${{ matrix.root }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: matrix.name == 'chromium' || matrix.name == 'calls'
+        if: always() && contains(fromJSON('["visual", "chromium", "calls"]'), matrix.name)
         with:
           name: screenshots-${{ matrix.name }}
           path: build/screenshots

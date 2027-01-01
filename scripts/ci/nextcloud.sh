@@ -45,10 +45,15 @@ wait_for() {
   return 1
 }
 
+# As in docs/installation.md: unpack next to the old version, exchange the folders, upgrade at once.
 install_app() {
-  docker exec -i nemux-nextcloud sh -c 'rm -rf custom_apps/nemux_talk && tar -xz -C custom_apps && chown -R www-data: custom_apps/nemux_talk' <"$1"
-  occ app:enable nemux_talk
+  docker exec -i nemux-nextcloud sh -ec '
+    rm -rf /tmp/new && mkdir /tmp/new && tar -xz -C /tmp/new && chown -R www-data: /tmp/new
+    mv /tmp/new/nemux_talk custom_apps/.nemux_talk-new
+    if [ -d custom_apps/nemux_talk ]; then mv custom_apps/nemux_talk /tmp/new/old; fi
+    mv custom_apps/.nemux_talk-new custom_apps/nemux_talk' <"$1"
   occ upgrade >/dev/null || true
+  occ app:enable nemux_talk
   occ config:app:set nemux_talk push_hosts --value localhost:8443
 }
 

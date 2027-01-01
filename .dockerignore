@@ -1,6 +1,7 @@
 *
 !aliases.ts
 !apps/web
+!apps/nextcloud-app/themes.json
 !deploy/docker/nginx.conf.template
 !LICENSE
 !package.json

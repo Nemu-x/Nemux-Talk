@@ -31,6 +31,7 @@ class Admin implements ISettings {
 			'values' => $this->branding->values(),
 			'images' => ['icon' => $this->branding->iconUrl('icon-192.png'), 'logo' => $this->branding->iconUrl('logo.png')],
 			'features' => $this->features->values(),
+			'themes' => Branding::themes(),
 		]);
 	}
 

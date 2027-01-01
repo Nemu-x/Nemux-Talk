@@ -23,6 +23,7 @@ use OCP\AppFramework\Http\FeaturePolicy;
 use OCP\AppFramework\Http\RedirectResponse;
 use OCP\AppFramework\Http\Response;
 use OCP\AppFramework\Http\TemplateResponse;
+use OCP\Defaults;
 use OCP\IConfig;
 use OCP\IRequest;
 use OCP\IURLGenerator;
@@ -35,6 +36,7 @@ class PageController extends Controller {
 		private IConfig $config,
 		private Branding $branding,
 		private Features $features,
+		private Defaults $defaults,
 	) {
 		parent::__construct(Application::APP_ID, $request);
 	}
@@ -64,6 +66,8 @@ class PageController extends Controller {
 		$entry = self::entry(__DIR__ . '/../../web/vite-manifest.json');
 		$asset = fn (string $file): string => $this->urlGenerator->linkTo(Application::APP_ID, 'web/' . $file);
 		$brand = $this->branding->values();
+		$features = $this->features->values();
+		$themes = Branding::themes();
 		$response = new TemplateResponse(Application::APP_ID, 'main', [
 			'script' => $asset($entry['file']),
 			'styles' => array_map($asset, $entry['css']),
@@ -71,13 +75,21 @@ class PageController extends Controller {
 			'icon' => $this->branding->iconUrl('icon-192.png'),
 			'touchIcon' => $this->branding->iconUrl('apple-touch-icon.png'),
 			'brand' => $brand,
+			'boot' => (string)file_get_contents(__DIR__ . '/../../js/boot.js'),
+			'themes' => json_encode([
+				'palettes' => $themes['palettes'],
+				'adaptive' => $themes['adaptive'],
+				'theme' => $brand['theme'],
+				'choice' => $features['userThemes'],
+			], JSON_THROW_ON_ERROR),
 			'config' => json_encode([
 				'mode' => 'app',
 				'nextcloudRoot' => $this->urlGenerator->getWebroot(),
 				'appBase' => $base,
 				'frontController' => $this->frontController(),
 				'branding' => $brand + ['logoUrl' => $this->branding->iconUrl('logo.png')],
-				'features' => $this->features->values(),
+				'nextcloudColor' => $this->defaults->getColorPrimary(),
+				'features' => $features,
 			], JSON_THROW_ON_ERROR),
 		], TemplateResponse::RENDER_AS_BLANK);
 

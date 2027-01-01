@@ -12,6 +12,8 @@ export interface PushPreferences {
   group: boolean
   locale: string
   appName: string
+  /** Path of the app icon on this server. */
+  icon: string
   /** Prefix of OCS URLs, because the worker has no page to read it from. */
   nextcloudRoot: string
   /** Who turned notifications on. The worker renews a subscription for nobody else. */
@@ -36,6 +38,7 @@ export const defaultPreferences: PushPreferences = {
   group: true,
   locale: 'en',
   appName: 'Nemux Talk',
+  icon: '',
   nextcloudRoot: '',
   owner: '',
 }

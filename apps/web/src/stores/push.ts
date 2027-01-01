@@ -4,8 +4,10 @@ import {
   defaultPreferences,
   detectSupport,
   isIsolatedScope,
+  isOver,
   loadDiagnostics,
   loadPreferences,
+  type NotificationData,
   type PushDiagnostics,
   PushError,
   type PushPreferences,
@@ -15,13 +17,14 @@ import {
 } from '@nemux/notifications'
 import { ApiError } from '@nemux/talk-api'
 import { defineStore } from 'pinia'
-import { computed, ref, shallowRef } from 'vue'
+import { computed, ref, shallowRef, watch } from 'vue'
 import { t } from '../i18n'
 import { errorText } from '../lib/errors'
 import { services } from '../lib/services'
 import { router } from '../router'
 import { useCall } from './call'
 import { useRooms } from './rooms'
+import { useSounds } from './sounds'
 import { useUi } from './ui'
 
 const ENABLED = 'nemux-talk:push'
@@ -85,12 +88,16 @@ export const usePush = defineStore('push', () => {
 
   function onMessage(event: MessageEvent): void {
     const data = event.data as WorkerMessage | null
-    if (data?.type === 'is-reading') {
+    // The worker of alpha 2 is there until the person agrees to the update.
+    if (data?.type === 'attention' || data?.type === 'is-reading') {
       const route = router.currentRoute.value
       // The app rings by itself while it is in front.
       const reading =
         document.hasFocus() && (data.call || (route.name === 'chat' && route.params.token === data.room))
-      event.ports[0]?.postMessage(reading)
+      const ringing = data.call && useCall().incoming?.token === data.room && useSounds().isRinging()
+      event.ports[0]?.postMessage(
+        data.type === 'is-reading' ? reading : reading ? 'reading' : ringing ? 'ringing' : '',
+      )
     }
     if (data?.type === 'navigate' && data.path?.startsWith('/app/')) void router.push(data.path)
     if (data?.type === 'call-dismissed' && useCall().incoming?.token === data.room) useCall().decline()
@@ -141,10 +148,14 @@ export const usePush = defineStore('push', () => {
   const start = () =>
     exclusive(async () => {
       const { config } = services()
-      await savePreferences({ nextcloudRoot: config.nextcloudRoot, appName: config.branding.name }).catch(
-        () => undefined,
-      )
+      const icon = document.querySelector<HTMLLinkElement>('link[rel="icon"]')
+      await savePreferences({
+        nextcloudRoot: config.nextcloudRoot,
+        appName: config.branding.name,
+        icon: icon ? new URL(icon.href).pathname + new URL(icon.href).search : '',
+      }).catch(() => undefined)
       await registerWorker().catch(() => undefined)
+      await close((data) => isOver(data))
       const owner = localStorage.getItem(ENABLED)
       enabled.value = owner === services().user.id
       if (owner !== null && !enabled.value) await disable()
@@ -236,10 +247,18 @@ export const usePush = defineStore('push', () => {
   }
 
   /** What was read in the app does not need to stay in the notification centre. */
-  async function clear(room: string): Promise<void> {
+  const clear = (room: string) => close((data) => data.room === room)
+  async function close(match: (data: NotificationData) => boolean): Promise<void> {
     const shown = (await registration.value?.getNotifications().catch(() => [])) ?? []
-    for (const item of shown) if ((item.data as { room?: string } | null)?.room === room) item.close()
+    for (const item of shown) if (match((item.data ?? {}) as NotificationData)) item.close()
   }
+  // Answered, declined or over in this window: then the notification must not go on ringing.
+  watch(
+    () => useCall().incoming?.token,
+    (now, before) => {
+      if (before && before !== now) void close((data) => data.call === true && data.room === before)
+    },
+  )
 
   /** Removes everything this app stored in the browser, and nothing of other apps. */
   async function wipe(): Promise<void> {

@@ -75,21 +75,87 @@
   gap: 16px;
   align-items: flex-start;
 }
-#nemux-talk-admin .preview {
-  --surface: #ffffff;
-  --text: #16181d;
-  --bubble: #eef0f4;
-  width: 190px;
-  padding: 12px;
-  border: 1px solid var(--color-border);
-  border-radius: 20px;
-  background: var(--surface);
+#nemux-talk-admin .preview[hidden],
+#nemux-talk-admin .scheme[hidden] {
+  display: none;
+}
+#nemux-talk-admin .screen {
+  display: flex;
+  height: 230px;
+  overflow: hidden;
+  border: 1px solid var(--color-border-dark);
+  border-radius: 12px;
+  background: var(--bg);
   color: var(--text);
 }
-#nemux-talk-admin .preview[data-theme='dark'] {
-  --surface: #12161f;
-  --text: #eef1f7;
-  --bubble: #222938;
+#nemux-talk-admin .desktop .screen {
+  width: 380px;
+  max-width: 100%;
+}
+#nemux-talk-admin .phone .screen {
+  flex-direction: column;
+  width: 150px;
+  border-radius: 20px;
+}
+#nemux-talk-admin .nav {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+  padding: 12px 8px;
+  background: var(--nav);
+}
+#nemux-talk-admin .nav i {
+  width: 12px;
+  height: 12px;
+  border-radius: 4px;
+  background: var(--navText);
+  opacity: 0.6;
+}
+#nemux-talk-admin .nav i:first-child {
+  background: var(--accent);
+  opacity: 1;
+}
+#nemux-talk-admin .phone .nav {
+  order: 3;
+  grid-auto-flow: column;
+  justify-content: space-evenly;
+  padding: 8px;
+}
+#nemux-talk-admin .side {
+  width: 130px;
+  flex: none;
+  padding: 8px;
+  background: var(--sidebar);
+  border-inline-end: 1px solid var(--line);
+}
+#nemux-talk-admin .phone .side {
+  width: auto;
+}
+#nemux-talk-admin .phone .room {
+  display: none;
+}
+#nemux-talk-admin .room {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin: 2px 0;
+  padding: 7px 6px;
+  border-radius: 8px;
+}
+#nemux-talk-admin .room.current {
+  background: color-mix(in srgb, var(--accent) 20%, var(--sidebar));
+}
+#nemux-talk-admin .room i {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+#nemux-talk-admin .room span {
+  flex: 1;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--muted);
 }
 #nemux-talk-admin .preview .bar {
   display: flex;
@@ -98,18 +164,24 @@
   margin-bottom: 8px;
 }
 #nemux-talk-admin .preview img {
-  width: 28px;
-  height: 28px;
+  width: 24px;
+  height: 24px;
   object-fit: contain;
 }
 #nemux-talk-admin .preview b,
-#nemux-talk-admin .preview span {
+#nemux-talk-admin .preview .welcome span {
   overflow-wrap: anywhere;
+}
+#nemux-talk-admin .chat {
+  flex: 1;
+  min-width: 0;
+  padding: 10px;
+  overflow: hidden;
 }
 #nemux-talk-admin .preview .line {
   width: fit-content;
-  margin: 6px 0;
-  padding: 6px 10px;
+  margin: 4px 0;
+  padding: 5px 10px;
   border-radius: 12px;
   background: var(--bubble);
   color: var(--text);
@@ -117,29 +189,44 @@
 }
 #nemux-talk-admin .preview .own {
   margin-inline-start: auto;
-  background: color-mix(in srgb, var(--accent) 25%, var(--surface));
+  background: color-mix(in srgb, var(--accent) 22%, var(--bubble));
 }
 #nemux-talk-admin .preview .welcome {
   display: grid;
   margin: 8px 0;
+  color: var(--text);
   font-size: 12px;
   text-align: center;
   white-space: pre-line;
 }
 #nemux-talk-admin .preview .button {
   display: block;
-  padding: 6px;
+  padding: 5px;
   border-radius: 12px;
   background: var(--accent);
   color: var(--on-accent);
   text-align: center;
 }
+#nemux-talk-admin [data-accents] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+#nemux-talk-admin [data-accents] span {
+  display: flex;
+  align-items: center;
+}
+#nemux-talk-admin .links {
+  margin: 8px 0;
+  list-style: disc inside;
+}
+#nemux-talk-admin .links a {
+  text-decoration: underline;
+}
 #nemux-talk-admin figcaption {
   margin-top: 8px;
   text-align: center;
-}
-#nemux-talk-admin .preview figcaption {
-  opacity: 0.7;
 }
 #nemux-talk-admin .home {
   width: 84px;

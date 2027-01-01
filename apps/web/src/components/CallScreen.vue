@@ -1,18 +1,20 @@
 <script setup lang="ts">
 import {
-  Hand, LayoutGrid, MessageCircle, Mic, MicOff, Minimize2, MonitorUp, MonitorX, PhoneOff, RectangleHorizontal,
-  Signal, SignalLow, SignalMedium, SwitchCamera, Users, Video, VideoOff, Volume2, VolumeX,
+  Hand, LayoutGrid, LoaderCircle, Maximize, MessageCircle, Mic, MicOff, Minimize, Minimize2, MonitorUp, MonitorX, PhoneOff, RectangleHorizontal,
+  Settings2, Signal, SignalLow, SignalMedium, SwitchCamera, Users, Video, VideoOff, Volume2, VolumeX,
 } from '@lucide/vue' // prettier-ignore
 import { type CallParticipant, screenShareSupported } from '@nemux/call-engine'
 import { MODERATOR_TYPES, Permission } from '@nemux/shared'
 import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { formatDuration, t } from '../i18n'
+import { closeWithBack } from '../lib/back'
 import { services } from '../lib/services'
 import { isGroup } from '../lib/urls'
 import { useCall } from '../stores/call'
 import { useSettings } from '../stores/settings'
 import AvatarImage from './AvatarImage.vue'
+import DeviceSelects from './DeviceSelects.vue'
 import RemoteAudio from './RemoteAudio.vue'
 import VideoTile from './VideoTile.vue'
 
@@ -26,7 +28,27 @@ const cameras = ref(0)
 const timer = setInterval(() => (now.value = Date.now()), 1000)
 
 const shared = computed(() => call.participants.find((person) => person.screen))
-const showPeople = ref(false)
+/** One panel at a time: on a phone there is only room for one. */
+const side = ref<'people' | 'devices' | ''>('')
+const toggleSide = (name: 'people' | 'devices') => (side.value = side.value === name ? '' : name)
+closeWithBack(
+  () => !call.minimized,
+  () => (call.minimized = true),
+  true,
+)
+
+// The whole page goes full screen, so a message or another call can still be seen.
+const canFullscreen = document.fullscreenEnabled
+const fullscreen = ref(document.fullscreenElement !== null)
+const onFullscreen = () => (fullscreen.value = document.fullscreenElement !== null)
+function toggleFullscreen() {
+  const change = fullscreen.value ? document.exitFullscreen() : document.documentElement.requestFullscreen()
+  void change.catch(() => undefined)
+}
+watch(
+  () => call.minimized,
+  (minimized) => minimized && fullscreen.value && toggleFullscreen(),
+)
 const layout = ref<'grid' | 'speaker'>('grid')
 /** Stays with the last one who spoke, so that the picture does not jump in every pause. */
 const speaker = ref('')
@@ -93,6 +115,7 @@ async function keepAwake() {
 const beforeUnload = (event: BeforeUnloadEvent) => event.preventDefault()
 onMounted(async () => {
   addEventListener('beforeunload', beforeUnload)
+  document.addEventListener('fullscreenchange', onFullscreen)
   document.addEventListener('visibilitychange', keepAwake)
   await keepAwake()
   const devices = await navigator.mediaDevices?.enumerateDevices().catch(() => [])
@@ -102,12 +125,14 @@ onBeforeUnmount(() => {
   clearInterval(timer)
   clearInterval(measuring)
   removeEventListener('beforeunload', beforeUnload)
+  document.removeEventListener('fullscreenchange', onFullscreen)
+  if (fullscreen.value) void document.exitFullscreen().catch(() => undefined)
   document.removeEventListener('visibilitychange', keepAwake)
   void wakeLock?.release()
 })
-function openChat() {
+async function openChat() {
+  await router.push({ name: 'chat', params: { token: call.token } })
   call.minimized = true
-  void router.push({ name: 'chat', params: { token: call.token } })
 }
 </script>
 
@@ -129,6 +154,7 @@ function openChat() {
     />
 
     <button v-if="call.minimized" class="bar" @click="call.minimized = false">
+      <component :is="call.local.audio ? Mic : MicOff" :size="17" aria-hidden="true" />
       <span class="ellipsis grow">{{ call.room?.displayName }}</span><span>{{ statusText }}</span>
     </button>
     <template v-else>
@@ -164,11 +190,20 @@ function openChat() {
         <button
           class="icon-btn"
           :aria-label="t('info.participants')"
-          :aria-pressed="showPeople"
+          :aria-pressed="side === 'people'"
           data-testid="call-people"
-          @click="showPeople = !showPeople"
+          @click="toggleSide('people')"
         >
           <Users :size="20" />
+          <span v-if="call.participants.length > 1" class="count">{{ call.participants.length + 1 }}</span>
+        </button>
+        <button
+          v-if="canFullscreen"
+          class="icon-btn wide"
+          :aria-label="t(fullscreen ? 'call.exitFullscreen' : 'call.fullscreen')"
+          @click="toggleFullscreen"
+        >
+          <component :is="fullscreen ? Minimize : Maximize" :size="20" />
         </button>
         <button class="icon-btn" :aria-label="t('call.chat')" @click="openChat">
           <MessageCircle :size="21" />
@@ -185,6 +220,14 @@ function openChat() {
       <button v-if="soundBlocked" class="btn primary unlock" @click="unlock">
         {{ t('call.playSound') }}
       </button>
+
+      <p v-if="call.status === 'reconnecting'" class="notice" role="alert">
+        <LoaderCircle class="spin" :size="18" aria-hidden="true" /> {{ t('call.status.reconnecting') }}
+      </p>
+      <p v-else-if="quality === 'low'" class="notice" role="status">
+        <SignalLow :size="18" aria-hidden="true" />
+        {{ t(call.local.video ? 'call.quality.hintVideo' : 'call.quality.low') }}
+      </p>
 
       <div class="stage" :class="{ sharing: shared }">
         <VideoTile
@@ -221,7 +264,10 @@ function openChat() {
             <p v-if="ringing" class="calling">{{ t('call.status.ringing') }}</p>
           </div>
         </div>
-        <aside v-if="showPeople" class="people" :aria-label="t('info.participants')">
+        <aside v-if="side === 'devices'" class="people" :aria-label="t('call.devices')">
+          <DeviceSelects />
+        </aside>
+        <aside v-if="side === 'people'" class="people" :aria-label="t('info.participants')">
           <ul class="list">
             <li class="person">
               <AvatarImage :user-id="services().user.id" :name="services().user.displayName" :size="34" />
@@ -298,6 +344,15 @@ function openChat() {
           <Hand :size="22" />
         </button>
         <button
+          class="control"
+          :aria-pressed="side === 'devices'"
+          :aria-label="t('call.devices')"
+          data-testid="call-devices"
+          @click="toggleSide('devices')"
+        >
+          <Settings2 :size="22" />
+        </button>
+        <button
           class="control end"
           :aria-label="t(ringing ? 'common.cancel' : 'call.leave')"
           data-testid="leave-call"
@@ -319,7 +374,7 @@ function openChat() {
   display: flex;
   flex-direction: column;
   color: #f1f4fb;
-  background: #0b0f18;
+  background: var(--call);
 }
 .call.minimized {
   inset: calc(env(safe-area-inset-top) + 4px) 12px auto;
@@ -333,7 +388,9 @@ function openChat() {
   gap: 12px;
   min-height: 44px;
   align-items: center;
+  width: 100%;
   padding: 0 16px;
+  border-radius: 14px;
   background: #146c3f;
   color: #fff;
 }
@@ -344,7 +401,12 @@ header {
   padding: calc(10px + env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) 10px
     max(14px, env(safe-area-inset-left));
 }
-.icon-btn:hover:not(:disabled) {
+header .icon-btn {
+  position: relative;
+}
+.icon-btn:hover:not(:disabled),
+.icon-btn[aria-pressed='true'] {
+  color: inherit;
   background: rgb(255 255 255 / 14%);
 }
 .unlock {
@@ -397,7 +459,50 @@ header {
   padding: 8px;
   overflow-y: auto;
   border-radius: 16px;
-  background: #151c2b;
+  background: var(--call-raised);
+}
+.people .option {
+  display: grid;
+  gap: 4px;
+  padding: 6px 8px;
+}
+.people .field {
+  width: 100%;
+  color: #f1f4fb;
+  border-color: rgb(255 255 255 / 25%);
+  background: var(--call);
+}
+.count {
+  position: absolute;
+  top: 3px;
+  inset-inline-end: 2px;
+  min-width: 18px;
+  padding: 0 4px;
+  border-radius: 9px;
+  font-size: 11px;
+  line-height: 18px;
+  color: #0b0f18;
+  background: #f1f4fb;
+}
+.notice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 auto 8px;
+  padding: 7px 16px;
+  border-radius: 18px;
+  color: #ffe3a3;
+  background: var(--call-raised);
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion='reduced']) .spin {
+    animation: spin 1s linear infinite;
+  }
+}
+@keyframes spin {
+  to {
+    transform: rotate(1turn);
+  }
 }
 .person {
   display: flex;
@@ -432,7 +537,7 @@ footer {
   width: 54px;
   height: 54px;
   border-radius: 50%;
-  background: #253049;
+  background: color-mix(in srgb, #fff 16%, var(--call));
 }
 .control.off,
 .control[aria-pressed='true'] {
@@ -447,6 +552,24 @@ footer {
   color: #ff9aa5;
   background: none;
   border-color: #59303a;
+}
+@media (max-width: 767px) {
+  header {
+    gap: 0;
+  }
+  header .grow {
+    margin-inline-start: 10px;
+  }
+  .wide {
+    display: none;
+  }
+  footer {
+    gap: 10px;
+  }
+  .control {
+    width: 50px;
+    height: 50px;
+  }
 }
 @media (max-width: 767px) and (orientation: portrait) {
   .stage.sharing {

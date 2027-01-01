@@ -1,7 +1,12 @@
+<script lang="ts">
+/** Where the list was, for everybody who comes back to it. */
+let remembered = 0
+</script>
+
 <script setup lang="ts">
 import { AtSign, BellOff, Phone, Search, Star } from '@lucide/vue'
 import { NotificationLevel, type Room } from '@nemux/shared'
-import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { formatListTime, t } from '../i18n'
 import { errorText } from '../lib/errors'
@@ -24,24 +29,61 @@ const visible = computed(() => filterRooms(rooms.sorted, filter.value, query.val
 // Rows have a fixed height, so only those on screen need to exist.
 const scroller = useTemplateRef<HTMLElement>('scroller')
 const search = useTemplateRef<HTMLInputElement>('search')
-const scrollTop = ref(0)
+const scrollTop = ref(remembered)
 const height = ref(600)
-const rowHeight = computed(() => (settings.values.compact ? 54 : 68))
+const rowHeight = computed(() =>
+  Math.max(
+    { compact: 54, comfortable: 68, spacious: 80 }[settings.values.density],
+    Math.round(settings.values.fontSize * 2.9 + 8),
+  ),
+)
+const avatarSize = computed(() =>
+  settings.avatar({ compact: 36, comfortable: 46, spacious: 52 }[settings.values.density]),
+)
 const first = computed(() => Math.max(0, Math.floor(scrollTop.value / rowHeight.value) - 6))
 const slice = computed(() =>
   visible.value.slice(first.value, first.value + Math.ceil(height.value / rowHeight.value) + 12),
 )
 
-const observer = new ResizeObserver(([entry]) => (height.value = entry?.contentRect.height ?? 600))
+/** A hidden list, on a phone with an open conversation, has no height and forgets where it was. */
+const observer = new ResizeObserver(([entry]) => {
+  const now = entry?.contentRect.height ?? 0
+  if (!now) return
+  height.value = now
+  if (scroller.value && scroller.value.scrollTop !== remembered) scroller.value.scrollTop = remembered
+})
+function onScroll() {
+  if (!scroller.value?.clientHeight) return
+  remembered = scrollTop.value = scroller.value.scrollTop
+}
+/** To the next conversation without the mouse. */
+function step(by: 1 | -1) {
+  const index = visible.value.findIndex((room) => room.token === route.params.token)
+  const room = visible.value[index < 0 ? 0 : index + by]
+  const element = scroller.value
+  if (!room || !element) return
+  void router.push({ name: 'chat', params: { token: room.token } })
+  const top = visible.value.indexOf(room) * rowHeight.value
+  if (top < element.scrollTop) element.scrollTop = top
+  else if (top + rowHeight.value > element.scrollTop + element.clientHeight)
+    element.scrollTop = top + rowHeight.value - element.clientHeight
+}
 function shortcut(event: KeyboardEvent) {
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
     event.preventDefault()
     search.value?.focus()
   }
+  if (event.altKey && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
+    event.preventDefault()
+    step(event.key === 'ArrowDown' ? 1 : -1)
+  }
 }
-onMounted(() => {
-  if (scroller.value) observer.observe(scroller.value)
+onMounted(async () => {
   addEventListener('keydown', shortcut)
+  await nextTick()
+  if (!scroller.value) return
+  scroller.value.scrollTop = remembered
+  observer.observe(scroller.value)
 })
 onBeforeUnmount(() => {
   observer.disconnect()
@@ -80,7 +122,7 @@ function preview(room: Room): string {
         </button>
       </div>
     </header>
-    <div ref="scroller" class="scroller" @scroll.passive="scrollTop = scroller?.scrollTop ?? 0">
+    <div ref="scroller" class="scroller" @scroll.passive="onScroll">
       <p v-if="rooms.error && !rooms.loaded" class="hint" role="alert">
         {{ errorText(rooms.error) }}
         <button class="btn" @click="rooms.refresh(true)">{{ t('common.retry') }}</button>
@@ -100,7 +142,7 @@ function preview(room: Room): string {
             data-testid="room"
             @click="router.push({ name: 'chat', params: { token: room.token } })"
           >
-            <AvatarImage :room="room" :size="settings.values.compact ? 38 : 48" :status="room.status" />
+            <AvatarImage :room="room" :size="avatarSize" :status="room.status" />
             <span class="grow">
               <span class="line">
                 <Star v-if="room.isFavorite" :size="13" aria-hidden="true" />
@@ -141,7 +183,7 @@ function preview(room: Room): string {
   display: flex;
   flex-direction: column;
   height: 100%;
-  background: var(--surface);
+  background: var(--sidebar);
 }
 header {
   display: grid;
@@ -209,13 +251,15 @@ li {
   background: var(--hover);
 }
 .room.current {
-  background: var(--own);
+  --muted: var(--selected-muted);
+  background: var(--selected);
+  color: var(--selected-text);
 }
 .line {
   display: flex;
   align-items: center;
   gap: 6px;
-  min-height: 23px;
+  min-height: 1.45em;
 }
 .call {
   color: var(--ok);

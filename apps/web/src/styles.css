@@ -1,49 +1,43 @@
+/*
+ * The colours come from apps/nextcloud-app/themes.json through src/lib/theme.ts. These few are
+ * for the moment before the script runs, and the page already has the right brightness.
+ */
 :root {
-  --accent: #2f6bff;
-  --on-accent: #fff;
-  --font-size: 15px;
-  --bg: #eef1f7;
+  --bg: #e9f1f8;
+  --text: #0f2030;
+  --muted: #506376;
   --surface: #fff;
-  --surface-2: #f4f6fb;
-  --hover: #e7ecf6;
-  --text: #141a26;
-  --muted: #5b6579;
-  --line: #dde3ee;
-  --own: color-mix(in srgb, var(--accent) 16%, var(--surface));
-  --danger: #c62839;
-  --ok: #17804a;
+  --font-size: 15px;
   --radius: 14px;
   --gap: 12px;
-  --row: 68px;
-  --link: color-mix(in srgb, var(--accent) 80%, black);
+  --bubble-radius: 18px;
+  --bubble-corner: 5px;
+  --shadow: 0 10px 32px rgb(0 0 0 / 22%);
   color-scheme: light;
 }
-:root[data-theme='dark'],
-:root[data-theme='amoled'] {
-  --bg: #0b0f18;
-  --surface: #131927;
-  --surface-2: #1a2233;
-  --hover: #212b40;
-  --text: #e8ecf5;
-  --muted: #98a3ba;
-  --line: #253048;
-  --own: color-mix(in srgb, var(--accent) 30%, var(--surface));
-  --danger: #ff6b79;
-  --ok: #4cc98a;
-  --link: color-mix(in srgb, var(--accent) 60%, white);
-  color-scheme: dark;
-}
-:root[data-theme='amoled'] {
-  --bg: #000;
-  --surface: #000;
-  --surface-2: #0e1119;
-  --hover: #171c29;
-  --line: #1c2333;
+@media (prefers-color-scheme: dark) {
+  :root:not([data-scheme='light']) {
+    --bg: #0b0f18;
+    --text: #e8ecf5;
+    --muted: #9ca7bd;
+    --surface: #151b2a;
+    color-scheme: dark;
+  }
 }
 :root[data-density='compact'] {
-  --gap: 8px;
-  --row: 54px;
+  --gap: 7px;
   --radius: 10px;
+}
+:root[data-density='spacious'] {
+  --gap: 18px;
+}
+:root[data-bubbles='soft'] {
+  --bubble-radius: 10px;
+  --bubble-corner: 4px;
+}
+:root[data-bubbles='square'] {
+  --bubble-radius: 3px;
+  --bubble-corner: 3px;
 }
 * {
   box-sizing: border-box;
@@ -66,7 +60,8 @@ body {
   background: var(--bg);
 }
 #nemux-talk {
-  height: 100dvh;
+  /* The keyboard of an iPhone covers the page instead of making it smaller, see lib/viewport.ts. */
+  height: var(--app-height, 100dvh);
 }
 h1,
 h2,
@@ -101,7 +96,7 @@ button:disabled {
   cursor: default;
 }
 :focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--link);
   outline-offset: 2px;
 }
 .icon-btn {
@@ -116,7 +111,8 @@ button:disabled {
   background: var(--hover);
 }
 .icon-btn[aria-pressed='true'] {
-  color: var(--accent);
+  color: var(--link);
+  background: var(--hover);
 }
 .btn {
   min-height: 44px;
@@ -142,6 +138,9 @@ button:disabled {
 }
 .muted {
   color: var(--muted);
+}
+.soft {
+  color: var(--soft);
 }
 .small {
   font-size: 0.85em;
@@ -207,7 +206,7 @@ button:disabled {
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--radius);
-  box-shadow: 0 10px 32px rgb(0 0 0 / 22%);
+  box-shadow: var(--shadow);
 }
 .menu button {
   display: flex;
@@ -239,9 +238,121 @@ button:disabled {
   padding: 18px;
   overflow: auto;
   background: var(--surface);
+  border: 1px solid var(--line);
   border-radius: 18px;
 }
+/* On a phone a menu comes from below, where the thumb is. */
+@media (max-width: 767px) {
+  .menu.sheet {
+    inset: auto 0 0 !important;
+    max-height: 80%;
+    padding: 10px 10px calc(10px + env(safe-area-inset-bottom));
+    overflow-y: auto;
+    border-width: 1px 0 0;
+    border-radius: 20px 20px 0 0;
+  }
+  .menu.sheet button {
+    min-height: 48px;
+  }
+}
+/* One row of the settings: what it is, and the control for it. */
+.option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  min-height: 44px;
+}
+.option > .field {
+  width: min(260px, 55%);
+}
+.option > input[type='range'] {
+  width: min(260px, 50%);
+}
+.settings .btn {
+  justify-self: start;
+}
+.settings h3 {
+  margin-top: 8px;
+  font-size: 1em;
+}
+.settings .row {
+  flex-wrap: wrap;
+}
+.settings dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 18px;
+  margin: 0;
+}
+.settings dt {
+  color: var(--muted);
+}
+.settings dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+}
+.links a {
+  display: inline-grid;
+  place-items: center;
+  min-height: 40px;
+}
+/* A checkbox that looks like a switch, and still is one for the keyboard and screen readers. */
+input[type='checkbox'] {
+  position: relative;
+  flex: none;
+  width: 44px;
+  height: 26px;
+  margin: 0;
+  appearance: none;
+  cursor: pointer;
+  border: 2px solid var(--muted);
+  border-radius: 13px;
+  background: var(--surface-2);
+}
+input[type='checkbox']::after {
+  position: absolute;
+  inset-block-start: 3px;
+  inset-inline-start: 3px;
+  width: 16px;
+  height: 16px;
+  content: '';
+  border-radius: 50%;
+  background: var(--muted);
+}
+input[type='checkbox']:checked {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+input[type='checkbox']:checked::after {
+  inset-inline-start: 21px;
+  background: var(--on-accent);
+}
+input[type='checkbox']:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+input[type='range'] {
+  min-height: 32px;
+  accent-color: var(--accent);
+}
+@media (forced-colors: active) {
+  input[type='checkbox'] {
+    appearance: auto;
+  }
+  input[type='checkbox']::after {
+    content: none;
+  }
+}
 @media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion='reduced']) input[type='checkbox']::after {
+    transition: inset-inline-start 0.14s;
+  }
   :root:not([data-motion='reduced']) .menu,
   :root:not([data-motion='reduced']) .dialog {
     animation: pop 0.14s ease-out;

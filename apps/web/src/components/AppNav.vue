@@ -61,7 +61,7 @@ nav {
   gap: 4px;
   width: 84px;
   padding: calc(12px + env(safe-area-inset-top)) 6px 12px max(6px, env(safe-area-inset-left));
-  background: var(--bg);
+  background: var(--nav);
 }
 a {
   display: grid;
@@ -70,15 +70,16 @@ a {
   gap: 3px;
   min-height: 56px;
   border-radius: 14px;
-  color: var(--muted);
+  color: var(--nav-text);
   text-decoration: none;
 }
 a:hover {
-  background: var(--hover);
+  background: color-mix(in srgb, var(--nav-text) 14%, transparent);
 }
 a.current {
-  color: var(--link);
+  color: var(--nav-current);
   font-weight: 600;
+  background: color-mix(in srgb, var(--nav-current) 15%, var(--nav));
 }
 a.outside:not(a.outside + a.outside) {
   margin-top: auto;
@@ -125,6 +126,26 @@ a.outside:not(a.outside + a.outside) {
   a {
     flex: 1;
     min-height: 50px;
+    color: var(--muted);
+  }
+  a:hover {
+    background: none;
+  }
+  a.current {
+    color: var(--link);
+    background: none;
+  }
+  /* The name of the page is in the picture of the thumb, so the mark is above it. */
+  a.current .symbol::before {
+    position: absolute;
+    z-index: -1;
+    inset: -4px -18px;
+    content: '';
+    border-radius: 15px;
+    background: var(--selected);
+  }
+  .symbol {
+    z-index: 0;
   }
 }
 </style>

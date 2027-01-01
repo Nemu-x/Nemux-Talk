@@ -17,7 +17,6 @@ $features = [
 	'push' => $l->t('Notifications on a closed app (Web Push)'),
 	'previews' => $l->t('Text of messages in notifications'),
 	'sounds' => $l->t('Ringtones and other sounds'),
-	'userThemes' => $l->t('People may choose their own theme and accent colour'),
 ];
 $groups = [
 	$l->t('Name') => [
@@ -26,9 +25,10 @@ $groups = [
 		'organisation' => [$l->t('Organisation'), 'text', 64],
 	],
 	$l->t('Colours') => [
-		'primaryColor' => [$l->t('Accent colour'), 'color', 7],
-		'backgroundColor' => [$l->t('Background while the app starts'), 'color', 7],
 		'theme' => [$l->t('Default theme'), 'theme', 0],
+		'primaryColor' => [$l->t('Accent colour'), 'color', 7],
+		'accents' => [$l->t('More accent colours to choose from'), 'accents', 0],
+		'backgroundColor' => [$l->t('Background while the app starts'), 'color', 7],
 	],
 	$l->t('Texts') => [
 		'welcomeTitle' => [$l->t('Welcome heading'), 'text', 64],
@@ -41,7 +41,16 @@ $groups = [
 		'legalUrl' => [$l->t('Legal notice address (https)'), 'url', 512],
 	],
 ];
-$themes = ['system' => $l->t('Like the system'), 'light' => $l->t('Light'), 'dark' => $l->t('Dark'), 'amoled' => $l->t('Black')];
+// The names of most themes are the same in every language.
+$names = [
+	'system' => $l->t('System Adaptive'),
+	'nextcloud' => $l->t('Nextcloud Adaptive'),
+	'dark' => 'Nemux Midnight',
+	'amoled' => 'OLED Black',
+	'light' => 'Arctic Light',
+];
+$themes = array_map(static fn (string $theme): string => $names[$theme] ?? ucfirst($theme), $_['themes']['presets']);
+$themes = array_combine($_['themes']['presets'], $themes);
 // The script shows results, and it has no translations of its own.
 $texts = [
 	'saved' => $l->t('Saved'),
@@ -53,6 +62,7 @@ $texts = [
 	'problem' => $l->t('Problem'),
 	'running' => $l->t('Checking …'),
 	'never' => $l->t('Never'),
+	'remove' => $l->t('Remove this colour'),
 	'copied' => $l->t('Copied'),
 	'none' => $l->t('Not set up'),
 	'noAnswer' => $l->t('No answer'),
@@ -91,55 +101,38 @@ $texts = [
 	'turn' => $l->t('TURN server'),
 ];
 ?>
-<div id="nemux-talk-admin" data-texts="<?php p(json_encode($texts, JSON_THROW_ON_ERROR)); ?>">
+<div id="nemux-talk-admin" data-themes="<?php p(json_encode($_['themes'], JSON_THROW_ON_ERROR)); ?>" data-texts="<?php p(json_encode($texts, JSON_THROW_ON_ERROR)); ?>">
 	<nav class="section" aria-label="Nemux Talk">
 		<h2>Nemux Talk</h2>
-		<a href="#nemux-overview"><?php p($l->t('Overview')); ?></a>
-		<a href="#nemux-connections"><?php p($l->t('Connections')); ?></a>
-		<a href="#nemux-notifications"><?php p($l->t('Notifications')); ?></a>
-		<a href="#nemux-features"><?php p($l->t('Features')); ?></a>
-		<a href="#nemux-branding"><?php p($l->t('Branding')); ?></a>
+<?php foreach ([
+	'overview' => $l->t('Overview and health'),
+	'branding' => $l->t('Branding and appearance'),
+	'features' => $l->t('Features'),
+	'notifications' => $l->t('Push service'),
+	'connections' => $l->t('Calling infrastructure'),
+	'deployment' => $l->t('Deployment and troubleshooting'),
+] as $id => $text): ?>
+		<a href="#nemux-<?php p($id); ?>"><?php p($text); ?></a>
+<?php endforeach; ?>
 		<p role="status" aria-live="polite"></p>
 	</nav>
 
 	<section id="nemux-overview" class="section">
-		<h2><?php p($l->t('Overview')); ?></h2>
+		<h2><?php p($l->t('Overview and health')); ?></h2>
 		<div class="columns">
 			<dl data-report="versions"></dl>
 			<dl data-report="checks"></dl>
 		</div>
-		<button type="button" data-action="copy"><?php p($l->t('Copy the report')); ?></button>
-		<p class="settings-hint"><?php p($l->t('The report holds versions, numbers and times. It has no names, addresses or secrets.')); ?></p>
-	</section>
-
-	<section id="nemux-connections" class="section">
-		<h2><?php p($l->t('Connections')); ?></h2>
-		<p class="settings-hint"><?php p($l->t('Nemux Talk uses the servers that are set up in Talk and never changes them. The check runs in this browser, so it shows what this network can reach.')); ?></p>
-		<dl data-report="connections"></dl>
-		<button type="button" data-action="connections"><?php p($l->t('Check the connections')); ?></button>
-	</section>
-
-	<section id="nemux-notifications" class="section">
-		<h2><?php p($l->t('Notifications')); ?></h2>
-		<dl data-report="push"></dl>
-		<button type="button" data-action="push-test"><?php p($l->t('Send a test to my devices')); ?></button>
-		<button type="button" data-action="refresh"><?php p($l->t('Refresh')); ?></button>
-	</section>
-
-	<section id="nemux-features" class="section">
-		<h2><?php p($l->t('Features')); ?></h2>
-		<p class="settings-hint"><?php p($l->t('These switches are for Nemux Talk only. Permissions and other clients of Talk stay as they are.')); ?></p>
-<?php foreach ($features as $name => $label): ?>
-		<p>
-			<input type="checkbox" class="checkbox" id="nemux-feature-<?php p($name); ?>" data-feature="<?php p($name); ?>" <?php if ($_['features'][$name]): ?>checked<?php endif; ?>>
-			<label for="nemux-feature-<?php p($name); ?>"><?php p($label); ?></label>
-		</p>
-<?php endforeach; ?>
 	</section>
 
 	<section id="nemux-branding" class="section">
-		<h2><?php p($l->t('Branding')); ?></h2>
+		<h2><?php p($l->t('Branding and appearance')); ?></h2>
 		<p class="settings-hint"><?php p($l->t('Installed apps take over a new name or icon when the browser checks for it, which can take days.')); ?></p>
+		<p>
+			<input type="checkbox" class="checkbox" id="nemux-feature-userThemes" data-feature="userThemes" <?php if ($_['features']['userThemes']): ?>checked<?php endif; ?>>
+			<label for="nemux-feature-userThemes"><?php p($l->t('People may choose their own theme and accent colour')); ?></label>
+		</p>
+		<p class="settings-hint"><?php p($l->t('Without this switch everybody sees the theme of the organisation. With it, the own choice comes first, and the theme of the organisation is the default.')); ?></p>
 		<div class="columns">
 			<form>
 <?php foreach ($groups as $title => $fields): ?>
@@ -154,6 +147,11 @@ $texts = [
 							<option value="<?php p($theme); ?>" <?php if ($_['values'][$name] === $theme): ?>selected<?php endif; ?>><?php p($text); ?></option>
 <?php endforeach; ?>
 						</select>
+<?php elseif ($type === 'accents'): ?>
+						<div data-accents>
+							<input id="nemux-<?php p($name); ?>" type="hidden" name="<?php p($name); ?>" value="<?php p($_['values'][$name]); ?>">
+							<button type="button" data-action="add-accent"><?php p($l->t('Add a colour')); ?></button>
+						</div>
 <?php elseif ($type === 'area'): ?>
 						<textarea id="nemux-<?php p($name); ?>" name="<?php p($name); ?>" rows="3" maxlength="<?php p((string)$length); ?>"><?php p($_['values'][$name]); ?></textarea>
 <?php else: ?>
@@ -170,15 +168,27 @@ $texts = [
 			<div>
 				<h3><?php p($l->t('Preview')); ?></h3>
 				<div class="previews">
-<?php foreach (['light' => $l->t('Light'), 'dark' => $l->t('Dark')] as $theme => $label): ?>
-					<figure class="preview" data-theme="<?php p($theme); ?>">
-						<div class="bar"><img src="<?php p($_['images']['logo']); ?>" alt="" data-image="logo"><b data-show="name"></b></div>
-						<p class="line"><?php p($l->t('Hello!')); ?></p>
-						<p class="line own"><?php p($l->t('Hello! Shall we talk?')); ?></p>
-						<p class="welcome"><b data-show="welcomeTitle"></b><span data-show="welcomeText"></span></p>
-						<span class="button"><?php p($l->t('Call')); ?></span>
-						<figcaption><?php p($label); ?></figcaption>
+<?php foreach (['light' => $l->t('Light'), 'dark' => $l->t('Dark')] as $scheme => $label): ?>
+<?php foreach (['desktop' => $l->t('Computer'), 'phone' => $l->t('Phone')] as $device => $text): ?>
+					<figure class="preview <?php p($device); ?>" data-scheme="<?php p($scheme); ?>">
+						<div class="screen">
+							<div class="nav" aria-hidden="true"><i></i><i></i><i></i></div>
+							<div class="side">
+								<div class="bar"><img src="<?php p($_['images']['logo']); ?>" alt="" data-image="logo"><b data-show="name"></b></div>
+								<div class="room" aria-hidden="true"><i></i><span></span></div>
+								<div class="room current" aria-hidden="true"><i></i><span></span></div>
+								<div class="room" aria-hidden="true"><i></i><span></span></div>
+							</div>
+							<div class="chat">
+								<p class="line"><?php p($l->t('Hello!')); ?></p>
+								<p class="line own"><?php p($l->t('Hello! Shall we talk?')); ?></p>
+								<p class="welcome"><b data-show="welcomeTitle"></b><span data-show="welcomeText"></span></p>
+								<span class="button"><?php p($l->t('Call')); ?></span>
+							</div>
+						</div>
+						<figcaption><?php p($text); ?><span class="scheme">, <?php p($label); ?></span></figcaption>
 					</figure>
+<?php endforeach; ?>
 <?php endforeach; ?>
 					<figure class="home">
 						<img src="<?php p($_['images']['icon']); ?>" alt="" data-image="icon">
@@ -202,5 +212,48 @@ $texts = [
 				<button type="button" class="error" data-action="reset"><?php p($l->t('Reset the branding')); ?></button>
 			</div>
 		</div>
+	</section>
+
+	<section id="nemux-features" class="section">
+		<h2><?php p($l->t('Features')); ?></h2>
+		<p class="settings-hint"><?php p($l->t('These switches are for Nemux Talk only. Permissions and other clients of Talk stay as they are.')); ?></p>
+<?php foreach ($features as $name => $label): ?>
+		<p>
+			<input type="checkbox" class="checkbox" id="nemux-feature-<?php p($name); ?>" data-feature="<?php p($name); ?>" <?php if ($_['features'][$name]): ?>checked<?php endif; ?>>
+			<label for="nemux-feature-<?php p($name); ?>"><?php p($label); ?></label>
+		</p>
+<?php endforeach; ?>
+	</section>
+
+	<section id="nemux-notifications" class="section">
+		<h2><?php p($l->t('Push service')); ?></h2>
+		<dl data-report="push"></dl>
+		<button type="button" data-action="push-test"><?php p($l->t('Send a test to my devices')); ?></button>
+		<button type="button" data-action="refresh"><?php p($l->t('Refresh')); ?></button>
+	</section>
+
+	<section id="nemux-connections" class="section">
+		<h2><?php p($l->t('Calling infrastructure')); ?></h2>
+		<p class="settings-hint"><?php p($l->t('Nemux Talk uses the servers that are set up in Talk and never changes them. The check runs in this browser, so it shows what this network can reach.')); ?></p>
+		<dl data-report="connections"></dl>
+		<button type="button" data-action="connections"><?php p($l->t('Check the connections')); ?></button>
+	</section>
+
+	<section id="nemux-deployment" class="section">
+		<h2><?php p($l->t('Deployment and troubleshooting')); ?></h2>
+		<p><?php p($l->t('For an update, unpack the new version next to the old one, exchange the two folders, and run "occ upgrade" at once. Nobody has to turn the app off, and nothing is lost.')); ?></p>
+		<ul class="links">
+<?php foreach ([
+	'installation.md' => $l->t('Installation and update'),
+	'troubleshooting.md' => $l->t('Troubleshooting'),
+	'compatibility.md' => $l->t('Compatible versions'),
+	'themes.md' => $l->t('Themes and colours'),
+] as $file => $text): ?>
+			<li><a href="<?php p('https://github.com/Nemu-x/Nemux-Talk/blob/main/docs/' . $file); ?>" target="_blank" rel="noopener noreferrer"><?php p($text); ?></a></li>
+<?php endforeach; ?>
+		</ul>
+		<p class="settings-hint"><?php p($l->t('Talk stays in the menu of Nextcloud: there is no supported way for an app to hide the entry of another one. Every person can change the order of the apps in the settings for the appearance.')); ?></p>
+		<button type="button" data-action="copy"><?php p($l->t('Copy the report')); ?></button>
+		<p class="settings-hint"><?php p($l->t('The report holds versions, numbers and times. It has no names, addresses or secrets.')); ?></p>
 	</section>
 </div>

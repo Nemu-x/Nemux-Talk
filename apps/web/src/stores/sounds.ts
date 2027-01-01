@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { shallowRef, watch } from 'vue'
 import { services } from '../lib/services'
+import { isGroup } from '../lib/urls'
 import { type SoundName, SoundPlayer } from '../lib/sounds'
 import { router } from '../router'
 import { useRooms } from './rooms'
@@ -51,7 +52,7 @@ export const useSounds = defineStore('sounds', () => {
         known = new Map([...list.values()].map((room) => [room.token, room.lastMessage?.id ?? 0]))
         if (!before || !document.hasFocus()) return
         const route = router.currentRoute.value
-        const fresh = [...list.values()].some(
+        const fresh = [...list.values()].filter(
           (room) =>
             (room.lastMessage?.id ?? 0) > (before.get(room.token) ?? 0) &&
             room.unreadMessages > 0 &&
@@ -62,10 +63,13 @@ export const useSounds = defineStore('sounds', () => {
             (room.notificationLevel !== NOTIFY_MENTION || room.unreadMention) &&
             !(route.name === 'chat' && route.params.token === room.token),
         )
-        if (fresh)
-          void quiet().then((silent) => {
-            if (!silent) player.play('message')
-          })
+        if (!fresh.length) return
+        // In a conversation of two, Talk counts every message as a mention.
+        const name = fresh.some((room) => room.unreadMention && isGroup(room)) ? 'mention' : 'message'
+        void quiet().then((silent) => {
+          // A call that rings is more important, and two melodies at once are noise.
+          if (!silent && !player.active.length) player.play(name)
+        })
       },
     )
   }
@@ -78,8 +82,11 @@ export const useSounds = defineStore('sounds', () => {
   return {
     start,
     ring,
-    play: (name: SoundName, force = false) => player.play(name, force),
+    play: (name: SoundName) => player.play(name),
+    preview: (name: SoundName) => player.preview(name),
+    stopPreview: () => player.stopPreview(),
     loop: (name: 'ringtone' | 'ringback') => player.loop(name),
+    isRinging: () => player.active.includes('ringtone'),
     stop: (...names: SoundName[]) => player.stop(...names),
     /** The own status was changed in this window. */
     statusChanged: (value: string) => (status.value = { value, at: Date.now() }),

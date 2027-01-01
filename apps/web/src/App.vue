@@ -10,6 +10,7 @@ import PushOffer from './components/PushOffer.vue'
 import { t } from './i18n'
 import { errorText } from './lib/errors'
 import { connect, loadConfig } from './lib/services'
+import { HEX } from './lib/theme'
 import { useCall } from './stores/call'
 import { useChat } from './stores/chat'
 import { usePush } from './stores/push'
@@ -39,8 +40,11 @@ onMounted(async () => {
     config = await loadConfig()
     settings.brandColor = config.branding.primaryColor
     settings.brandTheme = config.branding.theme
+    settings.brandAccents = config.branding.accents
+    settings.nextcloudColor = config.nextcloudColor
     settings.enforced = !config.features.userThemes
     const services = await connect(config, () => (ui.sessionExpired = true))
+    settings.nextcloudColor ||= safeColor(services.capabilities.raw.theming?.color)
     if (!services.capabilities.raw.talk) {
       phase.value = 'no-talk'
       return
@@ -58,6 +62,10 @@ onMounted(async () => {
     phase.value = 'error'
   }
 })
+
+function safeColor(color: string | undefined): string {
+  return color && HEX.test(color) ? color : ''
+}
 
 const title = computed(() => {
   const name = config?.branding.name ?? 'Nemux Talk'
@@ -103,7 +111,7 @@ function update() {
 </script>
 
 <template>
-  <div v-if="phase === 'ready'" class="shell">
+  <div v-if="phase === 'ready'" class="shell" :class="{ 'in-call': call.active && call.minimized }">
     <AppNav />
     <main><RouterView /></main>
     <CallScreen v-if="call.active" />
@@ -144,6 +152,10 @@ function update() {
   display: flex;
   height: 100%;
 }
+/* The bar of a running call gets its own place, so that it covers nothing. */
+.in-call {
+  padding-top: 52px;
+}
 main {
   flex: 1;
   min-width: 0;
@@ -179,7 +191,7 @@ main {
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 12px;
-  box-shadow: 0 8px 24px rgb(0 0 0 / 20%);
+  box-shadow: var(--shadow);
 }
 .toast.error {
   border-color: var(--danger);

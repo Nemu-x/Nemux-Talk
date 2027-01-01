@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { t } from '../i18n'
+import { vFocusInside } from '../lib/focus'
 import { filterRooms, useRooms } from '../stores/rooms'
 import AvatarImage from './AvatarImage.vue'
 
@@ -17,7 +18,7 @@ const list = computed(() =>
 
 <template>
   <div class="overlay" @click.self="emit('close')" @keydown.esc="emit('close')">
-    <div class="dialog" role="dialog" aria-modal="true" :aria-label="title">
+    <div v-focus-inside class="dialog" role="dialog" aria-modal="true" :aria-label="title">
       <h2>{{ title }}</h2>
       <input
         v-model="query"

@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { Mic, Paperclip, Send, Smile, Square, X } from '@lucide/vue'
+import { Camera, Cloud, FileUp, Mic, Paperclip, Send, Smile, Square, X } from '@lucide/vue'
 import type { ChatMessage, MentionSuggestion } from '@nemux/shared'
-import { nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
+import { nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { formatDuration, t } from '../i18n'
+import { closeWithBack } from '../lib/back'
 import { errorText } from '../lib/errors'
 import { previewText } from '../lib/markdown'
 import { services } from '../lib/services'
@@ -20,8 +21,21 @@ const realtime = useRealtime()
 const ui = useUi()
 const input = useTemplateRef<HTMLTextAreaElement>('input')
 const picker = useTemplateRef<HTMLInputElement>('picker')
+const photo = useTemplateRef<HTMLInputElement>('photo')
+const root = useTemplateRef<HTMLElement>('root')
+/** Only phones open the camera from a file field. */
+const hasCamera = matchMedia('(pointer: coarse)').matches
 const text = ref('')
 const panel = ref<'emoji' | 'attach' | 'files' | null>(null)
+closeWithBack(
+  () => panel.value !== null,
+  () => (panel.value = null),
+)
+const outside = (event: Event) => {
+  if (panel.value && panel.value !== 'files' && !root.value?.contains(event.target as Node)) panel.value = null
+}
+onMounted(() => document.addEventListener('pointerdown', outside))
+onBeforeUnmount(() => document.removeEventListener('pointerdown', outside))
 const suggestions = ref<MentionSuggestion[]>([])
 const selected = ref(0)
 const canAttach = services().files.allowed
@@ -96,7 +110,8 @@ function insert(value: string, replace = 0) {
   const position = input.value?.selectionStart ?? text.value.length
   text.value = text.value.slice(0, position - replace) + value + text.value.slice(position)
   void nextTick(() => {
-    input.value?.focus()
+    // The panel stays open for more, and a focus would bring up the keyboard of a phone.
+    if (panel.value !== 'emoji') input.value?.focus()
     input.value?.setSelectionRange(position - replace + value.length, position - replace + value.length)
   })
 }
@@ -159,9 +174,10 @@ function addFiles(files: Iterable<File>) {
   }
   for (const file of files) void chat.upload(file, file.name)
 }
-function onPicked() {
-  addFiles(picker.value?.files ?? [])
-  if (picker.value) picker.value.value = ''
+function onPicked(event: Event) {
+  const field = event.target as HTMLInputElement
+  addFiles(field.files ?? [])
+  field.value = ''
   panel.value = null
 }
 function onPaste(event: ClipboardEvent) {
@@ -224,7 +240,7 @@ defineExpose({ addFiles })
 </script>
 
 <template>
-  <div class="composer">
+  <div ref="root" class="composer" @keydown.esc="panel = null">
     <div v-if="replyTo || editing" class="context row">
       <span class="grow small">
         <strong>{{
@@ -250,13 +266,21 @@ defineExpose({ addFiles })
         <button @mousedown.prevent="pickMention(item)">{{ item.label }}</button>
       </li>
     </ul>
-    <div v-if="panel === 'emoji'" class="menu"><EmojiPicker @pick="insert" /></div>
+    <div v-if="panel === 'emoji'" class="menu wide"><EmojiPicker @pick="insert($event)" /></div>
     <div v-if="panel === 'attach'" class="menu">
-      <button @click="picker?.click()">{{ t('chat.fromDevice') }}</button>
-      <button @click="panel = 'files'">{{ t('chat.fromFiles') }}</button>
+      <button v-if="hasCamera" @click="photo?.click()">
+        <Camera :size="20" aria-hidden="true" /> {{ t('chat.fromCamera') }}
+      </button>
+      <button @click="picker?.click()">
+        <FileUp :size="20" aria-hidden="true" /> {{ t('chat.fromDevice') }}
+      </button>
+      <button @click="panel = 'files'">
+        <Cloud :size="20" aria-hidden="true" /> {{ t('chat.fromFiles') }}
+      </button>
     </div>
     <FilePicker v-if="panel === 'files'" @pick="shareExisting" @close="panel = null" />
     <input ref="picker" type="file" multiple hidden data-testid="file-input" @change="onPicked" />
+    <input ref="photo" type="file" accept="image/*" capture="environment" hidden @change="onPicked" />
 
     <div v-if="recorder" class="bar">
       <button class="icon-btn" :aria-label="t('common.cancel')" @click="stopRecording(false)">
@@ -273,6 +297,8 @@ defineExpose({ addFiles })
         type="button"
         class="icon-btn"
         :aria-label="t('chat.attach')"
+        :aria-expanded="panel === 'attach'"
+        data-testid="attach"
         @click="panel = panel === 'attach' ? null : 'attach'"
       >
         <Paperclip :size="21" />
@@ -294,6 +320,8 @@ defineExpose({ addFiles })
         type="button"
         class="icon-btn"
         :aria-label="t('chat.emoji')"
+        :aria-expanded="panel === 'emoji'"
+        data-testid="emoji"
         @click="panel = panel === 'emoji' ? null : 'emoji'"
       >
         <Smile :size="21" />
@@ -365,6 +393,14 @@ textarea:focus {
 .menu {
   bottom: calc(100% + 6px);
   inset-inline-start: 8px;
+}
+.menu.wide {
+  inset-inline: auto 8px;
+}
+@media (max-width: 767px) {
+  .menu.wide {
+    inset-inline: 8px;
+  }
 }
 .suggestions {
   margin: 0;

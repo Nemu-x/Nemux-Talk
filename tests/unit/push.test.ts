@@ -7,6 +7,7 @@ import {
   describe as describeError,
   isIsolatedScope,
   isNew,
+  isOver,
   loadDiagnostics,
   loadPreferences,
   savePreferences,
@@ -79,6 +80,8 @@ describe('buildNotification', () => {
     expect(call.options).toMatchObject({ requireInteraction: true, tag: 'call:abcd1234', body: '' })
     expect(call.options).toMatchObject({ silent: false, vibrate: expect.any(Array) })
     expect(view({ t: 'call' }, { sound: false }).options).not.toHaveProperty('vibrate')
+    expect(call.options.actions?.map((item) => item.action)).toEqual(['open', 'dismiss'])
+    expect(call.options).toMatchObject({ timestamp: 1000, data: { call: true, expires: 2000 } })
     const missed = view({ t: 'missed', title: 'You missed a call from Alice', body: '' })
     expect(missed.options).toMatchObject({ requireInteraction: false, tag: 'call:abcd1234' })
   })
@@ -89,6 +92,27 @@ describe('buildNotification', () => {
       title: 'Nemux Talk',
       options: { body: 'Missed call', requireInteraction: false },
     })
+  })
+
+  it('offers to read a message without opening it, where there is a conversation', () => {
+    const actions = (patch: object) => view(patch).options.actions?.map((item) => item.action)
+    expect(actions({})).toEqual(['read'])
+    expect(actions({ t: 'mention' })).toEqual(['read'])
+    for (const patch of [{ t: 'reaction' }, { t: 'missed' }, { t: 'invitation' }, { room: '../x' }])
+      expect(actions(patch), JSON.stringify(patch)).toBeUndefined()
+  })
+
+  it('uses an icon of this server only', () => {
+    expect(view({}, { icon: '/apps/nemux_talk/icons/icon-192.png?v=1' }).options.icon).toContain('v=1')
+    for (const icon of ['', '//evil.example/x.png', 'https://evil.example/x.png', 'data:image/png,x'])
+      expect(view({}, { icon }).options, icon).not.toHaveProperty('icon')
+  })
+
+  it('knows which ringing notification nobody has taken back', () => {
+    expect(isOver({ call: true, expires: 2000 }, 1_990_000)).toBe(false)
+    expect(isOver({ call: true, expires: 2000 }, 2_200_000)).toBe(true)
+    expect(isOver({ call: false, expires: 2000 }, 2_200_000), 'a missed call stays').toBe(false)
+    expect(isOver(null)).toBe(false)
   })
 
   it('keeps messages apart when grouping is off', () => {

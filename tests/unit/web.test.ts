@@ -6,7 +6,7 @@ import { formatDuration, translate } from '../../apps/web/src/i18n'
 import { plainText, previewText, renderMarkdown, safeUrl } from '../../apps/web/src/lib/markdown'
 import { detectBase } from '../../apps/web/src/lib/services'
 import { browserName, sanitize, systemName } from '../../apps/web/src/lib/diagnostics'
-import { contrast, readableOn, readableText, readSettings } from '../../apps/web/src/stores/settings'
+import { readSettings } from '../../apps/web/src/stores/settings'
 
 const html = (source: string, objects: Record<string, RichObject> = {}) =>
   mount(
@@ -66,35 +66,66 @@ describe('translations', () => {
 })
 
 it('reads stored settings with suspicion', () => {
-  const settings = readSettings('{"theme":"evil","accent":"url(x)","fontSize":900,"compact":true,"foo":1}')
-  expect(settings).toMatchObject({ theme: 'default', accent: '', fontSize: 22, compact: true })
+  const settings = readSettings(
+    '{"theme":"evil","accent":"url(x)","fontSize":900,"density":"x","wallpaper":"url(x)","sidebar":9,"foo":1}',
+  )
+  expect(settings).toMatchObject({
+    theme: 'default',
+    accent: '',
+    fontSize: 22,
+    density: 'comfortable',
+    wallpaper: 'none',
+    sidebar: 260,
+  })
   expect(settings).not.toHaveProperty('foo')
   expect(readSettings('{broken').theme).toBe('default')
-  const { sounds } = readSettings('{"sounds":{"volume":9,"ringtone":"https://x","off":["left","evil"]}}')
-  expect(sounds).toEqual({ volume: 1, ringtone: 'classic', vibrate: true, off: ['left'] })
+  const { sounds } = readSettings(
+    '{"sounds":{"profile":"evil","volumes":{"calls":9,"messages":"x"},"off":["left","evil"]}}',
+  )
+  expect(sounds).toEqual({
+    profile: 'nemux',
+    volumes: { ringtone: 0.8, messages: 0.5, calls: 1 },
+    muted: false,
+    vibrate: true,
+    off: ['left'],
+  })
 })
 
-it('keeps every accent colour readable', () => {
-  for (const color of [
-    '#2f6bff',
-    '#ffffff',
-    '#000000',
-    '#ffe600',
-    '#ff0000',
-    '#00ff00',
-    '#808080',
-    '#767676',
-  ]) {
-    expect(contrast(color, readableOn(color)), color).toBeGreaterThan(4.2)
-    for (const background of ['#f4f6fb', '#1a2233', '#0e1119'])
-      expect(contrast(readableText(color, background), background), color).toBeGreaterThanOrEqual(4.5)
-  }
-  expect(readableText('#102a6b', '#f4f6fb'), 'a colour that fits stays').toBe('#102a6b')
-})
-
-it('picks readable text on the accent colour', () => {
-  expect(readableOn('#ffffff')).toBe('#000000')
-  expect(readableOn('#102a6b')).toBe('#ffffff')
+it('takes over the settings of alpha 2', () => {
+  const settings = readSettings(
+    JSON.stringify({
+      theme: 'amoled',
+      accent: '#aa3300',
+      fontSize: 18,
+      compact: true,
+      reducedMotion: true,
+      language: 'ru',
+      hourCycle: 'h12',
+      outputDeviceId: 'speaker',
+      devices: { videoQuality: 'high', audioDeviceId: 'headset' },
+      startMuted: true,
+      startWithCamera: false,
+      sounds: { volume: 0.3, ringtone: 'soft', vibrate: false, off: ['joined'] },
+    }),
+  )
+  expect(settings).toMatchObject({
+    theme: 'amoled',
+    accent: '#aa3300',
+    fontSize: 18,
+    density: 'compact',
+    reducedMotion: true,
+    language: 'ru',
+    hourCycle: 'h12',
+    outputDeviceId: 'speaker',
+    devices: { videoQuality: 'high', audioDeviceId: 'headset' },
+    startMuted: true,
+    sounds: {
+      profile: 'soft',
+      volumes: { ringtone: 0.3, messages: 0.3, calls: 0.3 },
+      vibrate: false,
+      off: ['joined'],
+    },
+  })
 })
 
 describe('diagnostics', () => {

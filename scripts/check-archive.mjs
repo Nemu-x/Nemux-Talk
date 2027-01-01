@@ -12,14 +12,15 @@ const tar = (...args) => execFileSync('tar', args, { encoding: 'utf8', maxBuffer
 
 /** Everything else is a mistake, also when it is harmless. */
 const ALLOWED = [
-  /^(CHANGELOG\.md|LICENSE|THIRD_PARTY_NOTICES\.md)$/,
+  /^(CHANGELOG\.md|LICENSE|themes\.json|THIRD_PARTY_NOTICES\.md)$/,
   /^appinfo\/(info\.xml|signature\.json)$/,
-  /^(css\/admin\.css|js\/admin\.js|l10n\/[a-z]{2}\.json|img\/[a-z-]+\.svg)$/,
+  /^(css\/admin\.css|js\/(admin|boot)\.js|l10n\/[a-z]{2}\.json|img\/[a-z-]+\.svg)$/,
   /^lib\/([A-Z]\w+\/)*[A-Z]\w+\.php$/,
   /^templates\/[a-z]+\.php$/,
   /^web\/(LICENSES\.txt|vite-manifest\.json|worker\.js|assets\/[\w-]+-[\w-]{8}\.(js|css)|icons\/[a-z0-9-]+\.png)$/,
 ]
 const REQUIRED = [
+  'themes.json',
   'appinfo/info.xml',
   'LICENSE',
   'web/worker.js',

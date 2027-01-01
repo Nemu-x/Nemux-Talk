@@ -17,6 +17,8 @@ declare(strict_types=1);
 	<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 	<meta name="color-scheme" content="light dark">
 	<meta name="theme-color" content="<?php p($_['brand']['primaryColor']); ?>">
+	<meta name="nemux-themes" content="<?php p($_['themes']); ?>">
+	<?php emit_script_tag('', $_['boot']); ?>
 	<meta name="apple-mobile-web-app-capable" content="yes">
 	<meta name="apple-mobile-web-app-title" content="<?php p($_['brand']['name']); ?>">
 	<title><?php p($_['brand']['name']); ?></title>

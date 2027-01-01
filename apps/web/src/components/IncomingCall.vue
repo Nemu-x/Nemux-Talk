@@ -174,12 +174,29 @@ onBeforeUnmount(() => {
     box-shadow: 0 0 0 34px transparent;
   }
 }
-@media (max-width: 767px) {
+@media (max-height: 560px) {
+  .incoming {
+    gap: 12px;
+  }
+  .who {
+    grid-template-columns: auto 1fr;
+    align-items: center;
+  }
+  .pulse {
+    zoom: 0.6;
+    grid-row: span 2;
+  }
+  .answer span {
+    width: 56px;
+    height: 56px;
+  }
+}
+@media (max-width: 767px), (max-height: 560px) {
   .incoming {
     width: 100%;
     height: 100%;
-    padding: calc(40px + env(safe-area-inset-top)) max(20px, env(safe-area-inset-right))
-      calc(40px + env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+    padding: calc(min(40px, 4vh) + env(safe-area-inset-top)) max(20px, env(safe-area-inset-right))
+      calc(min(40px, 4vh) + env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
     overflow-y: auto;
     border: 0;
     border-radius: 0;

@@ -97,7 +97,8 @@ describe('branding', () => {
       shortName: 'Example',
       primaryColor: '#aa3300',
       backgroundColor: '#112233',
-      theme: 'dark',
+      theme: 'forest',
+      accents: '#aa3300,#00AA11',
       welcomeTitle: 'Hello <b>you</b>',
       welcomeText: 'One\nTwo',
       legalUrl: 'https://example.com/legal',
@@ -113,6 +114,7 @@ describe('branding', () => {
       theme_color: '#aa3300',
       background_color: '#112233',
     })
+    expect((await config(bob)).nextcloudColor).toMatch(/^#[0-9a-f]{6}$/i)
     for (const key of ['id', 'scope', 'start_url']) expect(after[key]).toBe(before[key])
     const reset = await call(admin, 'POST', 'branding', { values: { theme: '', shortName: '' } })
     expect(reset.data.values).toMatchObject({ theme: 'system', shortName: '', name: 'Example Chat' })
@@ -125,6 +127,9 @@ describe('branding', () => {
     [{ name: 'x'.repeat(65) }, 'name'],
     [{ name: 'a\u0000b' }, 'name'],
     [{ theme: 'hotdog' }, 'theme'],
+    [{ theme: 'nextcloud-dark' }, 'theme'],
+    [{ accents: '#aa3300;color:red' }, 'accents'],
+    [{ accents: Array(9).fill('#aa3300').join() }, 'accents'],
     [{ css: 'body{}' }, 'css'],
     [{ name: 'Good', footer: ['x'] }, 'footer'],
   ])('refuses %j as a whole', async (values, field) => {
@@ -184,7 +189,8 @@ describe('branding', () => {
     for (const broken of [
       '{',
       '[]',
-      JSON.stringify({ ...exported, version: 2 }),
+      JSON.stringify({ ...exported, version: 3 }),
+      JSON.stringify({ ...exported, version: '2' }),
       JSON.stringify({ ...exported, script: 'x' }),
       JSON.stringify({ ...exported, values: { ...exported.values, css: 'x' } }),
       JSON.stringify({ ...exported, images: { icon: 'PHN2Zz4=' } }),
@@ -198,6 +204,25 @@ describe('branding', () => {
     expect(status).toBe(200)
     expect(data.values).toEqual(exported.values)
     expect((await manifest()).icons[0].src).toContain('/apps/nemux_talk/icons/icon-192.png')
+  })
+
+  it('reads the files of alpha 2', async () => {
+    const values = { name: 'From alpha 2', primaryColor: '#123456', theme: 'amoled' }
+    const old = { format: 'nemux-talk-branding', version: 1, values, images: {} }
+    const { status, data } = await call(admin, 'POST', 'import', file('file', JSON.stringify(old)))
+    expect(status).toBe(200)
+    expect(data.values).toMatchObject({ ...values, accents: '' })
+  })
+
+  it('puts the theme into the page before the app runs, with the nonce of Nextcloud', async () => {
+    await call(admin, 'POST', 'branding', { values: { theme: 'nord' } })
+    const response = await bob.fetch(`${APP}app/chats`)
+    const page = await response.text()
+    const nonce = /<script nonce="([^"]+)">/.exec(page)?.[1]
+    expect(response.headers.get('content-security-policy')).toContain(`'nonce-${nonce}'`)
+    expect(page.match(/<script nonce="[^"]+">/g), 'one inline script').toHaveLength(1)
+    const meta = /<meta name="nemux-themes" content="([^"]+)"/.exec(page)![1]!.replaceAll('&quot;', '"')
+    expect(JSON.parse(meta)).toMatchObject({ theme: 'nord', choice: true })
   })
 })
 

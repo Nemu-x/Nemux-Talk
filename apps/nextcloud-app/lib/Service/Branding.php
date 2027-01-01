@@ -26,6 +26,7 @@ class Branding {
 		'shortName' => '',
 		'organisation' => '',
 		'primaryColor' => '#2f6bff',
+		'accents' => '',
 		'backgroundColor' => '#0b0f18',
 		'theme' => 'system',
 		'welcomeTitle' => '',
@@ -35,7 +36,8 @@ class Branding {
 		'privacyUrl' => '',
 		'legalUrl' => '',
 	];
-	public const THEMES = ['system', 'light', 'dark', 'amoled'];
+	/** As many accent colours as people are offered, see docs/themes.md. */
+	private const ACCENTS = '/^#[0-9a-f]{6}(,#[0-9a-f]{6}){0,7}$/iD';
 	/** Home screens cut off longer names. */
 	private const LENGTHS = ['shortName' => 12, 'welcomeText' => 500, 'footer' => 200];
 	private const DEFAULT_LENGTH = 64;
@@ -53,13 +55,23 @@ class Branding {
 	private const MAX_BYTES = 2 * 1024 * 1024;
 	private const MAX_PIXELS = 4096;
 	private const FORMAT = 'nemux-talk-branding';
-	private const FORMAT_VERSION = 1;
+	/** 2 came with the accent colours and more themes. Files of version 1 are still accepted. */
+	private const FORMAT_VERSION = 2;
 
 	public function __construct(
 		private IAppConfig $config,
 		private IAppData $appData,
 		private IURLGenerator $urlGenerator,
 	) {
+	}
+
+	/**
+	 * The file is shared with the client, so both know the same themes and colours.
+	 *
+	 * @return array{presets: list<string>, adaptive: array<string, array<string, string>>, palettes: array<string, array<string, string>>}
+	 */
+	public static function themes(): array {
+		return json_decode((string)file_get_contents(__DIR__ . '/../../themes.json'), true, 8, JSON_THROW_ON_ERROR);
 	}
 
 	/** @return array<string, string> */
@@ -103,7 +115,8 @@ class Branding {
 			$valid = $value === '' || match ($key) {
 				'primaryColor', 'backgroundColor' => preg_match('/^#[0-9a-f]{6}$/iD', $value) === 1,
 				'supportUrl', 'privacyUrl', 'legalUrl' => self::isHttpsUrl($value),
-				'theme' => in_array($value, self::THEMES, true),
+				'accents' => preg_match(self::ACCENTS, $value) === 1,
+				'theme' => in_array($value, self::themes()['presets'], true),
 				default => mb_check_encoding($value, 'UTF-8')
 					&& mb_strlen($value) <= (self::LENGTHS[$key] ?? self::DEFAULT_LENGTH)
 					&& preg_match($key === 'welcomeText' ? '/[\x00-\x09\x0b-\x1f\x7f]/' : '/[\x00-\x1f\x7f]/', $value) === 0,
@@ -253,7 +266,7 @@ class Branding {
 	 */
 	public function import(string $json): void {
 		$data = strlen($json) <= 3 * self::MAX_BYTES ? json_decode($json, true, 4) : null;
-		if (!is_array($data) || ($data['format'] ?? null) !== self::FORMAT || ($data['version'] ?? null) !== self::FORMAT_VERSION
+		if (!is_array($data) || ($data['format'] ?? null) !== self::FORMAT || !in_array($data['version'] ?? null, [1, self::FORMAT_VERSION], true)
 			|| array_diff(array_keys($data), ['format', 'version', 'values', 'images']) !== []
 			|| !is_array($data['values'] ?? null) || !is_array($data['images'] ?? null)) {
 			throw new InvalidArgumentException('file');

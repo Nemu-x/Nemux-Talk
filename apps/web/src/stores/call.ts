@@ -156,6 +156,7 @@ export const useCall = defineStore('call', () => {
         startedAt.value = Date.now()
         sounds.play('connected')
       }
+      if (value === 'reconnecting') sounds.play('reconnecting')
     })
     instance.on('joined', () => {
       if (!direct && startedAt.value) sounds.play('joined')

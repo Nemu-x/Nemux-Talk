@@ -27,9 +27,13 @@ jobs:
           - { name: lifecycle, suite: lifecycle }
           - { name: lifecycle on MySQL, suite: lifecycle, db: mysql }
           - { name: lifecycle on Nextcloud 33, suite: lifecycle, nextcloud: '33' }
+          # Alpha 1 was for Nextcloud 34 only.
+          - { name: lifecycle from alpha 1, suite: lifecycle, from: 0.1.0-alpha.1 }
+          - { name: lifecycle from alpha 1 on MySQL, suite: lifecycle, from: 0.1.0-alpha.1, db: mysql }
     env:
       NEMUX_DB: ${{ matrix.db }}
       NEMUX_FPM: ${{ matrix.fpm }}
+      NEMUX_FROM: ${{ matrix.from }}
       NEMUX_NEXTCLOUD: ${{ matrix.nextcloud }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

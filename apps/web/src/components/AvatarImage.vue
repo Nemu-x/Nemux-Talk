@@ -68,7 +68,7 @@ i {
   background: var(--ok);
 }
 i.away {
-  background: #e0a100;
+  background: var(--warn);
 }
 i.dnd,
 i.busy {

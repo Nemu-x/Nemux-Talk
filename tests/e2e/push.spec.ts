@@ -136,6 +136,65 @@ test('rings for a call and turns it into a missed one', async ({ page }) => {
     .toEqual([expect.objectContaining({ tag: `call:${token}`, requireInteraction: false })])
 })
 
+test('reads a message from its notification', async ({ page, context }) => {
+  await enabled(page)
+  await elsewhere(page)
+  await alice.send(token, 'Only a question')
+  await expect.poll(() => notifications(page)).toHaveLength(1)
+  const bob = await Client.login('bob')
+  expect((await bob.api.room(token)).unreadMessages).toBeGreaterThan(0)
+  const worker = context.serviceWorkers().find((item) => item.url() === `${SCOPE}worker.js`)!
+  await worker.evaluate(async () => {
+    const scope = self as unknown as ServiceWorkerGlobalScope
+    const [notification] = await scope.registration.getNotifications()
+    const event = new NotificationEvent('notificationclick', { notification: notification!, action: 'read' })
+    let done: Promise<unknown> = Promise.resolve()
+    Object.defineProperty(event, 'waitUntil', { value: (promise: Promise<unknown>) => (done = promise) })
+    scope.dispatchEvent(event)
+    await done
+  })
+  await expect.poll(async () => (await bob.api.room(token)).unreadMessages).toBe(0)
+  await expect(page, 'nothing opens').toHaveURL(/\/app\/calls$/)
+  expect(await notifications(page)).toEqual([])
+})
+
+test('removes a ringing notification that is over', async ({ page, context }) => {
+  await enabled(page)
+  await elsewhere(page)
+  const worker = context.serviceWorkers().find((item) => item.url() === `${SCOPE}worker.js`)!
+  const leave = () =>
+    worker.evaluate(async (room) => {
+      const scope = self as unknown as ServiceWorkerGlobalScope
+      const expires = Date.now() / 1000 - 600
+      await scope.registration.showNotification('Old call', {
+        tag: `call:${room}`,
+        data: { call: true, room, expires },
+      })
+    }, token)
+  await leave()
+  await expect.poll(() => notifications(page)).toHaveLength(1)
+  await page.reload()
+  await expect.poll(() => notifications(page), 'the app removes it when it starts').toEqual([])
+  await leave()
+  await alice.send(token, 'Did you see my call?')
+  await expect
+    .poll(async () => (await notifications(page)).map((item) => item.tag), 'and so does any push')
+    .toEqual([`chat:${token}`])
+})
+
+test('declining in the app also ends the notification', async ({ page }) => {
+  await enabled(page)
+  await page.goto(`${ROOT}/index.php/settings/user`)
+  await alice.api.joinRoom(token)
+  await alice.api.joinCall(token, 3)
+  await expect.poll(async () => (await notifications(page)).map((item) => item.tag)).toEqual([`call:${token}`])
+  await elsewhere(page)
+  await page.getByTestId('decline-call').click()
+  await expect.poll(() => notifications(page)).toEqual([])
+  await alice.api.leaveCall(token)
+  await alice.api.leaveRoom(token)
+})
+
 test('renews the subscription without a page, but only for the same person', async ({ page, context }) => {
   const devices = await enabled(page)
   const worker = context.serviceWorkers().find((item) => item.url() === `${SCOPE}worker.js`)!

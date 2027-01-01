@@ -1,4 +1,16 @@
-export const BRAND_THEMES = ['system', 'light', 'dark', 'amoled'] as const
+/** The names in apps/nextcloud-app/themes.json. "light", "dark" and "amoled" exist since alpha 1. */
+export const BRAND_THEMES = [
+  'system',
+  'nextcloud',
+  'dark',
+  'graphite',
+  'nord',
+  'amoled',
+  'forest',
+  'lavender',
+  'light',
+  'enterprise',
+] as const
 export type BrandTheme = (typeof BRAND_THEMES)[number]
 
 /**
@@ -9,6 +21,8 @@ export interface Branding {
   name: string
   organisation: string
   primaryColor: string
+  /** Colours of the organisation that people are offered as accent colour. */
+  accents: string[]
   /** Used until somebody chooses another one. */
   theme: BrandTheme
   welcomeTitle: string
@@ -42,6 +56,8 @@ export interface AppConfig {
   appBase: string
   /** True when Nextcloud is reachable without /index.php in its URLs. */
   frontController: boolean
+  /** Accent colour of Nextcloud itself, "" when it is not known. */
+  nextcloudColor: string
   branding: Branding
   features: Features
 }
@@ -50,6 +66,7 @@ export const defaultBranding: Branding = {
   name: 'Nemux Talk',
   organisation: '',
   primaryColor: '#2f6bff',
+  accents: [],
   theme: 'system',
   welcomeTitle: '',
   welcomeText: '',
@@ -94,6 +111,8 @@ export function parseConfig(raw: unknown, fallbackBase: string): AppConfig {
     nextcloudRoot: path(input.nextcloudRoot, '').replace(/\/+$/, ''),
     appBase: base.endsWith('/') ? base : `${base}/`,
     frontController: input.frontController === true,
+    nextcloudColor:
+      typeof input.nextcloudColor === 'string' && COLOR.test(input.nextcloudColor) ? input.nextcloudColor : '',
     features: Object.fromEntries(
       Object.keys(defaultFeatures).map((name) => [name, features[name] !== false]),
     ) as Features,
@@ -101,6 +120,10 @@ export function parseConfig(raw: unknown, fallbackBase: string): AppConfig {
       name: text(brand.name, defaultBranding.name),
       organisation: text(brand.organisation),
       primaryColor: COLOR.test(color) ? color : defaultBranding.primaryColor,
+      accents:
+        typeof brand.accents === 'string'
+          ? brand.accents.split(',').filter((item) => COLOR.test(item)).slice(0, 8)
+          : [],
       theme: BRAND_THEMES.find((name) => name === brand.theme) ?? defaultBranding.theme,
       welcomeTitle: text(brand.welcomeTitle),
       welcomeText: text(brand.welcomeText, '', 500),

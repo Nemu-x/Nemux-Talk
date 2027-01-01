@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { APP, signIn } from '../support/browser'
+import { APP, overflow, paleTexts, signIn, sounds, watchSounds } from '../support/browser'
 import { Client, NEXTCLOUD, ROOT } from '../support/nextcloud'
 
 /** Runs in every browser engine and in phone sizes. */
@@ -62,12 +62,99 @@ test('finds people', async ({ page }) => {
 
 test('remembers the appearance and speaks Russian', async ({ page }) => {
   await signIn(page, 'alice', 'app/settings')
-  await page.getByTestId('theme').selectOption('amoled')
+  await page.getByTestId('theme-amoled').check()
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'amoled')
+  await page.getByTestId('density-compact').check()
+  await page.getByTestId('accent-custom').click()
+  await page.getByTestId('color-hex').fill('#aa33cc')
+  await expect(page.getByTestId('color-contrast')).toBeVisible()
   await page.getByTestId('language').selectOption('ru')
   await expect(page.getByRole('heading', { name: 'Настройки' })).toBeVisible()
   await page.reload()
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'amoled')
   await expect(page.locator('html')).toHaveAttribute('lang', /^ru/)
+  await expect(page.locator('html')).toHaveAttribute('data-density', 'compact')
+  const accent = () =>
+    page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--accent'))
+  expect(await accent()).toBe('#aa33cc')
+
+  await page.getByTestId('reset-appearance').click()
+  await expect(page.locator('html')).toHaveAttribute('data-density', 'comfortable')
+  await expect(page.locator('html')).toHaveAttribute('data-theme', /^(light|dark)$/)
+  expect(await accent()).not.toBe('#aa33cc')
+  await expect(page.locator('html'), 'the language is no appearance').toHaveAttribute('lang', /^ru/)
+})
+
+test('has the colours of the theme before the app runs', async ({ page }) => {
+  test.skip(Boolean(process.env.NEMUX_APP), 'the container has no page that is made for a person')
+  await signIn(page, 'alice', 'app/settings')
+  await page.getByTestId('theme-nord').check()
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'nord')
+  // Without the worker and without the app there is only the page itself.
+  await page.route(/\/assets\/.*\.js$/, (route) => route.abort())
+  await page.evaluate(async () => {
+    for (const name of await caches.keys()) await caches.delete(name)
+  })
+  await page.goto(`${APP}app/chats`, { waitUntil: 'domcontentloaded' })
+  await expect(page.locator('.shell')).toHaveCount(0)
+  await expect(page.locator('html')).toHaveAttribute('data-scheme', 'dark')
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(46, 52, 64)')
+})
+
+test('plays, mutes and remembers the sounds without telling anybody', async ({ page, context }) => {
+  await watchSounds(context)
+  await signIn(page, 'alice', 'app/settings')
+  const sent: string[] = []
+  page.on('request', (request) => {
+    if (request.method() !== 'GET') sent.push(`${request.method()} ${request.url()}`)
+  })
+  await page.getByTestId('profile-professional').check()
+  await expect.poll(async () => (await sounds(page)).length, { message: 'the ringtone of it' }).toBe(1)
+  await page.getByTestId('volume-messages').fill('0.2')
+  await page.getByTestId('play-message').click()
+  await expect.poll(async () => (await sounds(page)).at(-1)?.gain).toBeCloseTo(0.2)
+  await expect(page.getByTestId('play-message')).toHaveAttribute('aria-pressed', 'true')
+  await page.getByTestId('sounds-muted').check()
+  expect(sent, 'a preview is only for this device').toEqual([])
+  await page.reload()
+  await expect(page.getByTestId('sounds-muted')).toBeChecked()
+  await expect(page.getByTestId('profile-professional')).toBeChecked()
+  await expect(page.getByTestId('volume-messages')).toHaveValue('0.2')
+  await page.getByTestId('reset-sounds').click()
+  await expect(page.getByTestId('profile-nemux')).toBeChecked()
+  await expect(page.getByTestId('sounds-muted')).not.toBeChecked()
+})
+
+test('goes back to the place where somebody was', async ({ page, isMobile }) => {
+  for (let index = 1; index <= 30; index++) await bob.send(token, `Line ${index}`)
+  await signIn(page, 'alice', `app/chats`)
+  const room = page.getByTestId('room').filter({ hasText: 'Bob Example' })
+  await room.click()
+  await expect(page.getByTestId('message').filter({ hasText: 'Line 30' })).toBeInViewport()
+  const old = page.getByTestId('message').filter({ hasText: /^\s*Line 8\D/ })
+  await old.scrollIntoViewIfNeeded()
+  await expect(page.getByTestId('to-bottom')).toBeVisible()
+  await page.waitForTimeout(300)
+
+  if (isMobile) {
+    // Back closes what lies on top first.
+    await page.getByTestId('attach').click()
+    await expect(page.getByTestId('attach')).toHaveAttribute('aria-expanded', 'true')
+    await page.goBack()
+    await expect(page.getByTestId('attach')).toHaveAttribute('aria-expanded', 'false')
+    await expect(page).toHaveURL(/\/app\/chat\//)
+    await page.getByTestId('chat-back').click()
+    await expect(page.getByTestId('chat-title')).toHaveCount(0)
+  } else await page.getByTestId('nav-calls').click()
+  if (!isMobile) await page.getByTestId('nav-chats').click()
+  await room.click()
+  await expect(old).toBeInViewport()
+  // A new message is more important than the old place.
+  await page.getByTestId(isMobile ? 'chat-back' : 'nav-chats').click()
+  await bob.send(token, 'Something new')
+  await expect(room).toContainText('Something new', { timeout: 45_000 })
+  await room.click()
+  await expect(page.getByTestId('message').filter({ hasText: 'Something new' })).toBeInViewport()
 })
 
 test('fits every screen', async ({ page }) => {
@@ -76,11 +163,38 @@ test('fits every screen', async ({ page }) => {
     await page.goto(APP + path)
     await expect(page.locator('main')).toBeVisible()
     await page.waitForTimeout(300)
-    const overflow = await page.evaluate(
-      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-    )
-    expect(overflow, path).toBeLessThanOrEqual(0)
+    expect(await overflow(page), path).toBeLessThanOrEqual(0)
   }
+})
+
+test('is readable in every theme', async ({ page }, { project }) => {
+  test.skip(!['chromium', 'android'].includes(project.name), 'the colours are the same everywhere')
+  test.slow()
+  await bob.send(token, 'A **message** with a [link](https://example.com) for @alice')
+  await signIn(page, 'alice', 'app/settings')
+  const problems: string[] = []
+  const names = await page
+    .getByTestId('themes')
+    .locator('input')
+    .evaluateAll((items) => items.map((item) => (item as HTMLInputElement).value))
+  expect(names).toHaveLength(11)
+  for (const name of names.slice(1)) {
+    await page.goto(`${APP}app/settings`)
+    await page.getByTestId(`theme-${name}`).check()
+    await page.waitForTimeout(250)
+    const check = async (place: string) => {
+      for (const text of await paleTexts(page)) problems.push(`${name}, ${place}: ${text}`)
+      if ((await overflow(page)) > 0) problems.push(`${name}, ${place}: too wide`)
+    }
+    await check('settings')
+    await page.goto(`${APP}app/chat/${token}`)
+    await expect(page.getByTestId('message').last()).toBeVisible()
+    await check('chat')
+    await page.goto(`${APP}app/chats`)
+    await expect(page.getByTestId('room').first()).toBeVisible()
+    await check('chats')
+  }
+  expect(problems).toEqual([])
 })
 
 test('stays signed in over many page loads', async ({ page }) => {
@@ -130,6 +244,66 @@ test('the administrator sees the state and changes the branding', async ({ page 
   page.on('dialog', (dialog) => void dialog.accept())
   await admin.locator('[data-action=reset]').click()
   await expect(admin.locator('[name=name]')).toHaveValue('Nemux Talk')
+})
+
+test('the organisation sets the default, and people decide as long as they may', async ({ browser }, {
+  project,
+}) => {
+  test.skip(project.name !== 'chromium' || Boolean(process.env.NEMUX_APP), 'one browser is enough')
+  const [office, home] = [await browser.newContext(), await browser.newContext()]
+  const [page, person] = [await office.newPage(), await home.newPage()]
+  await signIn(page, 'admin')
+  await page.goto(`${ROOT}/index.php/settings/admin/nemux_talk`)
+  const admin = page.locator('#nemux-talk-admin')
+  const said = (text: string) => expect(admin.locator('[role=status]')).toHaveText(text)
+  await admin.locator('[name=theme]').selectOption('lavender')
+  await expect(admin.locator('.preview:visible')).toHaveCount(2)
+  await admin.locator('[data-action=add-accent]').click()
+  await admin.locator('[data-accents] [type=color]').fill('#aa3300')
+  await admin.locator('button[type=submit]').click()
+  await said('Saved')
+
+  const theme = (name: string) => expect(person.locator('html')).toHaveAttribute('data-theme', name)
+  await signIn(person, 'carol', 'app/settings')
+  await theme('lavender')
+  await person.getByTestId('accent-aa3300').click()
+  await expect(person.getByTestId('accent-aa3300')).toHaveAttribute('aria-pressed', 'true')
+  await person.getByTestId('theme-nord').check()
+  await person.reload()
+  await theme('nord')
+
+  const allowed = admin.locator('[data-feature=userThemes]')
+  await allowed.uncheck({ force: true })
+  await said('Saved')
+  await person.reload()
+  await theme('lavender')
+  await expect(person.getByTestId('themes')).toHaveCount(0)
+  await allowed.check({ force: true })
+  await person.reload()
+  await theme('nord')
+
+  // A branding moves with a file, and a strange file changes nothing.
+  const download = page.waitForEvent('download')
+  await admin.locator('[data-action=export]').click()
+  const file = await (await download).path()
+  page.on('dialog', (dialog) => void dialog.accept())
+  await admin.locator('[data-action=reset]').click()
+  await expect(admin.locator('[name=theme]')).toHaveValue('system')
+  const upload = admin.locator('[data-upload=import]')
+  await upload.setInputFiles({
+    name: 'evil.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from('{"script":"alert(1)"}'),
+  })
+  await expect(admin.locator('[role=status]')).toContainText('not valid')
+  await expect(admin.locator('[name=theme]')).toHaveValue('system')
+  await upload.setInputFiles(file)
+  await expect(admin.locator('[name=theme]')).toHaveValue('lavender')
+  await expect(admin.locator('[name=accents]')).toHaveValue('#aa3300')
+  await admin.locator('[data-action=reset]').click()
+  await expect(admin.locator('[name=theme]')).toHaveValue('system')
+  await office.close()
+  await home.close()
 })
 
 test('leads back to Nextcloud and to its own Talk', async ({ page, isMobile }) => {

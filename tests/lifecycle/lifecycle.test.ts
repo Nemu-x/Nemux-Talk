@@ -8,15 +8,13 @@ import { snapshot } from '../support/snapshot'
 
 /** Runs on a server without Nemux Talk. The steps build on each other. */
 const ARCHIVE = 'build/nemux_talk.tar.gz'
-/** What people really have: the archive of the last release, not a copy with another number. */
-const OLD = {
-  version: '0.1.0-alpha.1',
-  url: 'https://github.com/Nemu-x/Nemux-Talk/releases/download/v0.1.0-alpha.1',
-  file: 'build/old/nemux_talk.tar.gz',
+/** What people really have: the archives of the releases, with the checksums that they were published with. */
+const RELEASES: Record<string, string> = {
+  '0.1.0-alpha.1': '26249dfc3c7d4c24e0156543e00ba83f90f0c969ec5ab096b49de31fa55c0635',
+  '0.1.0-alpha.2': 'f8151f008b46ca2d25fc5a0e89f856b9a3f88ed4b164c46d6617bb82f6ec203e',
 }
-/** Alpha 1 was for Nextcloud 34 only. Elsewhere the new version is installed from the start. */
-const UPDATES = NEXTCLOUD === '34'
-const FIRST = UPDATES ? OLD.file : ARCHIVE
+const OLD = process.env.NEMUX_FROM || '0.1.0-alpha.2'
+const OLD_FILE = 'build/old/nemux_talk.tar.gz'
 const STOCK = '/apps/notifications/api/v2/webpush'
 const install = (archive: string) =>
   execFileSync('scripts/ci/nextcloud.sh', ['install', archive], { stdio: 'inherit' })
@@ -84,13 +82,11 @@ beforeAll(async () => {
   await talkStillWorks()
   before = await snapshot()
 
-  const download = async (name: string) =>
-    Buffer.from(await (await fetch(`${OLD.url}/${name}`)).arrayBuffer())
-  const archive = await download('nemux_talk.tar.gz')
-  const sums = (await download('SHA256SUMS')).toString()
-  expect(sums).toContain(createHash('sha256').update(archive).digest('hex'))
+  const release = `https://github.com/Nemu-x/Nemux-Talk/releases/download/v${OLD}/nemux_talk.tar.gz`
+  const archive = Buffer.from(await (await fetch(release)).arrayBuffer())
+  expect(createHash('sha256').update(archive).digest('hex')).toBe(RELEASES[OLD])
   mkdirSync('build/old', { recursive: true })
-  writeFileSync(OLD.file, archive)
+  writeFileSync(OLD_FILE, archive)
 })
 afterAll(() => receiver.stop())
 
@@ -101,9 +97,8 @@ it.skipIf(!STOCK_PUSH)('has the files of other apps to compare with', () => {
 })
 
 it('changes nothing else when it is installed', async () => {
-  install(FIRST)
-  const version = occ('config:app:get', 'nemux_talk', 'installed_version')
-  if (UPDATES) expect(version).toBe(OLD.version)
+  install(OLD_FILE)
+  expect(occ('config:app:get', 'nemux_talk', 'installed_version')).toBe(OLD)
   expect(await snapshot()).toEqual(before)
   await stockStillWorks('After the installation')
   await talkStillWorks()
@@ -137,21 +132,67 @@ it('takes a device and a branding', async () => {
   expect((await device.take()).payload).toMatchObject({ t: 'message', body: 'With a device' })
 })
 
-it.skipIf(!UPDATES)('keeps its data and everything else when it is updated', async () => {
+/** Everything that somebody could miss after an update: the conversations with what was written and shared. */
+async function conversations(): Promise<unknown> {
+  const { rooms } = await bob.api.rooms()
+  const all = []
+  for (const room of rooms.sort((a, b) => a.id - b.id)) {
+    const { messages } = await bob.api.history(room.token, { limit: 100, includeLast: true })
+    all.push({ room: [room.token, room.displayName, room.notificationLevel, room.isFavorite], messages })
+  }
+  return all
+}
+
+it('keeps its data and everything else when it is updated', async () => {
   const admin = await Client.login('admin')
-  const headers = { requesttoken: await admin.session.refreshToken() }
-  const body = new FormData()
-  for (const [name, value] of Object.entries({ name: 'Example Chat', primaryColor: '#aa3300' }))
-    body.append(name, value)
-  const saved = await admin.fetch('/index.php/apps/nemux_talk/admin/branding', {
-    method: 'POST',
-    headers,
-    body,
+  const requesttoken = await admin.session.refreshToken()
+  const post = async (path: string, body: BodyInit, type?: string) => {
+    const headers = { requesttoken, ...(type ? { 'Content-Type': type } : {}) }
+    const response = await admin.fetch(`/index.php/apps/nemux_talk/admin/${path}`, {
+      method: 'POST',
+      headers,
+      body,
+    })
+    expect(response.status, path).toBe(200)
+  }
+  const colors = { name: 'Example Chat', primaryColor: '#aa3300' }
+  const image = (name: string) => {
+    const form = new FormData()
+    form.append(name, new Blob([readFileSync('apps/web/public/icons/icon-512.png')]), 'logo.png')
+    return form
+  }
+  const first = OLD === '0.1.0-alpha.1'
+  if (first) {
+    const form = new FormData()
+    for (const [name, value] of Object.entries(colors)) form.append(name, value)
+    await post('branding', form)
+    await post('logo', image('logo'))
+  } else {
+    const values = { ...colors, theme: 'amoled', welcomeText: 'One\nTwo', legalUrl: 'https://example.com/legal' }
+    await post('branding', JSON.stringify({ values }), 'application/json')
+    await post('images/icon', image('icon'))
+    await post('images/logo', image('logo'))
+    await post('features', JSON.stringify({ features: { screenShare: false } }), 'application/json')
+  }
+  // An attachment, and the choices that somebody has made in Talk.
+  await alice.fetch('/remote.php/dav/files/alice/plan.txt', {
+    method: 'PUT',
+    headers: { requesttoken: await alice.session.refreshToken() },
+    body: 'Tomatoes and basil',
   })
-  expect(saved.status).toBe(200)
-  const logo = new FormData()
-  logo.append('logo', new Blob([readFileSync('apps/web/public/icons/icon-512.png')]), 'logo.png')
-  await admin.fetch('/index.php/apps/nemux_talk/admin/logo', { method: 'POST', headers, body: logo })
+  await alice.http.ocs('POST', '/apps/files_sharing/api/v1/shares', {
+    body: { shareType: 10, shareWith: token, path: '/plan.txt' },
+  })
+  expect((await device.take()).payload.body, 'the push about the file').toContain('plan.txt')
+  await bob.api.setFavorite(token, true)
+  await bob.api.setNotificationLevel(token, 1)
+  // Only some people may use the app, and that has to stay so.
+  occ('group:add', 'testers')
+  occ('group:adduser', 'testers', 'alice')
+  occ('group:adduser', 'testers', 'bob')
+  occ('app:enable', 'nemux_talk', '--groups', 'testers')
+  const talk = await conversations()
+  expect(JSON.stringify(talk)).toContain('plan.txt')
   const manifest = async () => (await alice.fetch(`${APP}app.webmanifest`)).json()
   const old = await manifest()
   expect(old).toMatchObject({ name: 'Example Chat', theme_color: '#aa3300' })
@@ -167,19 +208,28 @@ it.skipIf(!UPDATES)('keeps its data and everything else when it is updated', asy
   const [oldSettings, oldDevices] = [settings(), devices()]
 
   install(ARCHIVE)
+  expect(await conversations(), 'conversations, messages and attachments').toEqual(talk)
   expect(settings()).toBe(oldSettings)
+  expect(settings()).toContain('testers')
   expect(devices(), 'every column of the subscription').toBe(oldDevices)
-  expect(occ('config:app:get', 'nemux_talk', 'installed_version')).not.toBe(OLD.version)
+  expect(occ('config:app:get', 'nemux_talk', 'installed_version')).not.toBe(OLD)
   expect(sql("SELECT configvalue FROM oc_appconfig WHERE configkey = 'push_private_key'")).toBe(key)
   // The same id, or the browser would take it for another app, and with the same icons.
   const { id, start_url, scope, icons } = old
   expect(await manifest()).toMatchObject({ id, start_url, scope, icons, name: 'Example Chat' })
   expect((await alice.fetch(icons[0].src)).status).toBe(200)
+  if (!first) {
+    const page = await (await alice.fetch(`${APP}app/chats`)).text()
+    for (const value of ['amoled', 'example.com/legal', 'logo.png', '&quot;screenShare&quot;:false'])
+      expect(page).toContain(value)
+  }
   expect(sql('SELECT count(*) FROM oc_nemux_push_stats')).toMatch(/^\d+$/)
   expect(await snapshot()).toEqual(before)
   await stockStillWorks('After the update')
   await talkStillWorks()
   expect((await device.take()).payload).toMatchObject({ t: 'message', body: 'After the update' })
+  occ('config:app:set', 'nemux_talk', 'enabled', '--value', 'yes')
+  occ('group:delete', 'testers')
 })
 
 it('can be limited to a group', async () => {
@@ -226,14 +276,14 @@ it('leaves no personal data and nothing else behind when it is removed', async (
   await expect.poll(status, { timeout: 8000, interval: 250 }).toBe(404)
 })
 
-it.skipIf(!UPDATES)('lets alpha 1 come back, as the instructions say', async () => {
-  install(OLD.file)
-  expect(occ('config:app:get', 'nemux_talk', 'installed_version')).toBe(OLD.version)
+it('lets the old version come back, as the instructions say', async () => {
+  install(OLD_FILE)
+  expect(occ('config:app:get', 'nemux_talk', 'installed_version')).toBe(OLD)
   const open = async () => (await bob.fetch(`${APP}app/chats`, { redirect: 'manual' })).status
   await expect.poll(open, { timeout: 8000, interval: 250 }).toBe(200)
   expect((await bob.http.ocs('GET', '/apps/nemux_talk/api/v1/push')).status).toBe(200)
   expect(await (await bob.fetch(`${APP}app.webmanifest`)).json()).toMatchObject({ name: 'Example Chat' })
-  await stockStillWorks('With alpha 1 again')
+  await stockStillWorks('With the old version again')
   await talkStillWorks()
   expect(await snapshot()).toEqual(before)
 })

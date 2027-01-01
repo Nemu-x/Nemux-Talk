@@ -6,6 +6,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const root = document.getElementById('nemux-talk-admin')
   if (!root) return
   const texts = JSON.parse(root.dataset.texts)
+  const themes = JSON.parse(root.dataset.themes)
   const status = root.querySelector('[role=status]')
   const form = root.querySelector('form')
   const report = {}
@@ -109,24 +110,69 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // --- branding
 
-  /** The same rule as in the app: white as long as its contrast is 4.2:1. */
+  /** The same rule as in the app, see src/lib/theme.ts: black only where white is hard to read. */
   function readableOn(color) {
     const [r, g, b] = [1, 3, 5].map((index) => {
       const value = parseInt(color.slice(index, index + 2), 16) / 255
       return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4
     })
-    return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.2 ? '#000000' : '#ffffff'
+    return 1.05 / (0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05) < 3 ? '#000000' : '#ffffff'
   }
+
+  // The accent colours are one field for the server, and one picker for each of them here.
+  const accents = form.querySelector('[data-accents]')
+  const accentField = accents.querySelector('[name=accents]')
+  const addAccent = accents.querySelector('[data-action=add-accent]')
+  const MAX_ACCENTS = 8
+  function collectAccents() {
+    accentField.value = [...accents.querySelectorAll('[type=color]')].map(({ value }) => value).join(',')
+    addAccent.disabled = accentField.value.split(',').length >= MAX_ACCENTS
+  }
+  function showAccent(color) {
+    const [item, picker, remove] = ['span', 'input', 'button'].map((name) => document.createElement(name))
+    picker.type = 'color'
+    picker.value = color
+    picker.setAttribute('aria-label', addAccent.textContent)
+    picker.addEventListener('input', collectAccents)
+    remove.type = 'button'
+    remove.textContent = '×'
+    remove.title = texts.remove
+    remove.setAttribute('aria-label', texts.remove)
+    remove.addEventListener('click', () => {
+      item.remove()
+      collectAccents()
+    })
+    item.append(picker, remove)
+    addAccent.before(item)
+  }
+  function showAccents() {
+    for (const item of accents.querySelectorAll('span')) item.remove()
+    accentField.value.split(',').filter(Boolean).forEach(showAccent)
+    collectAccents()
+  }
+  /** Who keeps the colour of Nemux Talk gets the one that belongs to the theme. */
+  const DEFAULT_ACCENT = '#2f6bff'
   function preview() {
     const values = Object.fromEntries(new FormData(form))
     values.shortName ||= values.name
     for (const place of root.querySelectorAll('[data-show]')) place.textContent = values[place.dataset.show]
-    root.style.setProperty('--accent', values.primaryColor)
-    root.style.setProperty('--on-accent', readableOn(values.primaryColor))
     root.style.setProperty('--splash', values.backgroundColor)
+    const adaptive = themes.adaptive[values.theme]
+    for (const figure of root.querySelectorAll('.preview')) {
+      const { scheme } = figure.dataset
+      const palette = themes.palettes[adaptive ? adaptive[scheme] : values.theme]
+      // A theme that does not follow the system looks the same in both.
+      figure.hidden = !adaptive && scheme === 'dark'
+      figure.querySelector('.scheme').hidden = !adaptive
+      for (const [name, color] of Object.entries(palette)) figure.style.setProperty(`--${name}`, color)
+      const accent = values.primaryColor === DEFAULT_ACCENT ? palette.accent : values.primaryColor
+      figure.style.setProperty('--accent', accent)
+      figure.style.setProperty('--on-accent', readableOn(accent))
+    }
   }
   function fill({ values, images }) {
     for (const [name, value] of Object.entries(values)) form.elements[name].value = value
+    showAccents()
     for (const image of root.querySelectorAll('[data-image]')) image.src = images[image.dataset.image]
     preview()
     say(texts.saved)
@@ -143,6 +189,10 @@ document.addEventListener('DOMContentLoaded', () => {
   const actions = {
     refresh,
     connections: checkConnections,
+    async 'add-accent'() {
+      showAccent(form.elements.primaryColor.value)
+      collectAccents()
+    },
     export: exportBranding,
     async copy() {
       await navigator.clipboard.writeText(JSON.stringify(report, null, 2))
@@ -195,6 +245,7 @@ document.addEventListener('DOMContentLoaded', () => {
     run(async () => fill(await request('POST', 'branding', { values: Object.fromEntries(new FormData(form)) })))()
   })
 
+  showAccents()
   preview()
   void run(refresh)()
 })

@@ -1,5 +1,13 @@
+<script lang="ts">
+/** Where somebody stopped reading, as long as the app is open. */
+const positions = new Map<string, { id: number; offset: number }>()
+</script>
+
 <script setup lang="ts">
-import { ArrowDown, ArrowLeft, Info, MessagesSquare, Phone, Pin, Search, Video, X } from '@lucide/vue'
+import {
+  ArrowDown, ArrowLeft, Copy, Forward, Info, MessagesSquare, Pencil, Phone, Pin, PinOff, Reply, Search,
+  SmilePlus, Trash2, Video, X,
+} from '@lucide/vue' // prettier-ignore
 import {
   type ChatMessage,
   MODERATOR_TYPES,
@@ -8,7 +16,7 @@ import {
   RoomType,
   type ThreadInfo,
 } from '@nemux/shared'
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
+import { type Component, computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AvatarImage from '../components/AvatarImage.vue'
 import ChatComposer from '../components/ChatComposer.vue'
@@ -18,19 +26,23 @@ import MessageItem from '../components/MessageItem.vue'
 import RoomInfo from '../components/RoomInfo.vue'
 import RoomPicker from '../components/RoomPicker.vue'
 import { dayKey, formatDay, formatTime, t } from '../i18n'
+import { closeWithBack } from '../lib/back'
 import { errorText } from '../lib/errors'
+import { vFocusInside } from '../lib/focus'
 import { plainText, previewText } from '../lib/markdown'
 import { services } from '../lib/services'
 import { isGroup } from '../lib/urls'
 import { useCall } from '../stores/call'
 import { useChat } from '../stores/chat'
 import { useRealtime } from '../stores/realtime'
+import { useSettings } from '../stores/settings'
 import { useUi } from '../stores/ui'
 
 const chat = useChat()
 const call = useCall()
 const realtime = useRealtime()
 const ui = useUi()
+const settings = useSettings()
 const route = useRoute()
 const router = useRouter()
 const capabilities = services().capabilities
@@ -97,6 +109,7 @@ const rows = computed(() =>
       day,
       unread,
       grouped:
+        settings.values.grouping &&
         !day &&
         !unread &&
         !previous?.systemMessage &&
@@ -111,15 +124,81 @@ watch(
   () => [String(route.params.token), Number(route.query.thread) || undefined] as const,
   async ([token, thread], previous) => {
     if (previous && previous[0] === token && previous[1] === thread) return
+    if (previous) remember(previous[0], previous[1])
     closePanels()
     await chat.open(token, thread)
     await nextTick()
-    scrollToEnd()
+    if (!(await returnTo(token, thread))) scrollToEnd()
     void loadPinned()
   },
   { immediate: true },
 )
-onBeforeUnmount(() => chat.close())
+onBeforeUnmount(() => {
+  remember(chat.token, chat.threadId)
+  chat.close()
+})
+
+function remember(token: string, thread?: number) {
+  const key = `${token}/${thread ?? ''}`
+  const top = scroller.value?.getBoundingClientRect().top ?? 0
+  const row = [...(scroller.value?.querySelectorAll('.entry') ?? [])].find(
+    (item) => item.getBoundingClientRect().bottom > top,
+  )
+  if (!row || (atBottom.value && chat.atLatest)) positions.delete(key)
+  else positions.set(key, { id: Number(row.id.slice(8)), offset: row.getBoundingClientRect().top - top })
+}
+/** New messages are more interesting than the place where somebody was. */
+async function returnTo(token: string, thread?: number): Promise<boolean> {
+  const position = positions.get(`${token}/${thread ?? ''}`)
+  if (!position || chat.unreadFrom || chat.token !== token) return false
+  atBottom.value = false
+  try {
+    await chat.jumpTo(position.id)
+  } catch {
+    return !(atBottom.value = true)
+  }
+  await nextTick()
+  const [element, row] = [scroller.value, document.getElementById(`message-${position.id}`)]
+  if (!element || !row || chat.token !== token) return !(atBottom.value = true)
+  // The first time the heights of the rows above are only estimated.
+  for (let round = 0; round < 3; round++) {
+    element.scrollTop += row.getBoundingClientRect().top - element.getBoundingClientRect().top - position.offset
+    await new Promise((resolve) => requestAnimationFrame(resolve))
+  }
+  atBottom.value = false
+  return true
+}
+
+/** The list keeps its place when it is the page before this one. */
+function back() {
+  if ((history.state as { back?: string } | null)?.back === router.resolve({ name: 'chats' }).fullPath)
+    router.back()
+  else void router.replace({ name: 'chats' })
+}
+closeWithBack(
+  () => showInfo.value,
+  () => (showInfo.value = false),
+)
+closeWithBack(
+  () => searching.value,
+  () => (searching.value = false),
+)
+closeWithBack(
+  () => menu.value !== null,
+  () => (menu.value = null),
+)
+closeWithBack(
+  () => threads.value !== null,
+  () => (threads.value = null),
+)
+closeWithBack(
+  () => forwarding.value !== null,
+  () => (forwarding.value = null),
+)
+closeWithBack(
+  () => media.value !== null,
+  () => (media.value = null),
+)
 
 function closePanels() {
   replyTo.value = editing.value = menu.value = found.value = threads.value = pinned.value = null
@@ -216,20 +295,23 @@ const actions = computed(() => {
   const writable = blocked.value === null
   const recent = message.timestamp > Date.now() / 1000 - 24 * 3600
   const canChange = own || (moderator.value && isGroup(room.value))
-  const list: [string, boolean, () => unknown][] = [
-    ['action.reply', writable && message.isReplyable, () => (replyTo.value = message)],
-    ['action.react', canReact.value, () => (menu.value = { ...menu.value!, kind: 'emoji' })],
+  const pinnedNow = room.value.lastPinnedId === message.id
+  const list: [string, boolean, () => unknown, Component][] = [
+    ['action.reply', writable && message.isReplyable, () => (replyTo.value = message), Reply],
+    ['action.react', canReact.value, () => (menu.value = { ...menu.value!, kind: 'emoji' }), SmilePlus],
     [
       'action.openThread',
       Boolean(message.isThread && message.threadId && !chat.threadId),
       () => openThread(message.threadId!),
+      MessagesSquare,
     ],
-    ['action.copy', message.message !== '', () => navigator.clipboard.writeText(plainText(message))],
-    ['action.forward', message.messageType === 'comment', () => (forwarding.value = message)],
+    ['action.copy', message.message !== '', () => navigator.clipboard.writeText(plainText(message)), Copy],
+    ['action.forward', message.messageType === 'comment', () => (forwarding.value = message), Forward],
     [
-      room.value.lastPinnedId === message.id ? 'action.unpin' : 'action.pin',
+      pinnedNow ? 'action.unpin' : 'action.pin',
       capabilities.has('pinned-messages') && (moderator.value || !isGroup(room.value)),
-      () => pin(message, room.value?.lastPinnedId !== message.id),
+      () => pin(message, !pinnedNow),
+      pinnedNow ? PinOff : Pin,
     ],
     [
       'action.edit',
@@ -239,11 +321,13 @@ const actions = computed(() => {
         recent &&
         message.messageType === 'comment',
       () => (editing.value = message),
+      Pencil,
     ],
     [
       'action.delete',
       capabilities.has('delete-messages') && writable && canChange,
       () => chat.remove(message),
+      Trash2,
     ],
   ]
   return list.filter(([, allowed]) => allowed)
@@ -302,11 +386,11 @@ function onDrop(event: DragEvent) {
   >
     <div class="main">
       <header>
-        <button class="icon-btn back" :aria-label="t('common.back')" @click="router.push({ name: 'chats' })">
+        <button class="icon-btn back" :aria-label="t('common.back')" data-testid="chat-back" @click="back">
           <ArrowLeft :size="22" />
         </button>
         <button v-if="room" class="title" @click="showInfo = !showInfo">
-          <AvatarImage :room="room" :size="38" :status="room.status" />
+          <AvatarImage :room="room" :size="settings.avatar(38)" :status="room.status" />
           <span class="grow">
             <strong class="ellipsis block" data-testid="chat-title">{{ room.displayName }}</strong>
             <span class="small muted ellipsis block">{{
@@ -463,14 +547,17 @@ function onDrop(event: DragEvent) {
           <progress :value="item.progress" max="1" />
         </div>
       </div>
-      <button
-        v-if="!atBottom || !chat.atLatest"
-        class="icon-btn latest"
-        :aria-label="t('chat.toBottom')"
-        @click="toLatest"
-      >
-        <ArrowDown :size="20" />
-      </button>
+      <div class="above">
+        <button
+          v-if="!atBottom || !chat.atLatest"
+          class="icon-btn latest"
+          :aria-label="t('chat.toBottom')"
+          data-testid="to-bottom"
+          @click="toLatest"
+        >
+          <ArrowDown :size="20" />
+        </button>
+      </div>
 
       <p v-if="blocked" class="blocked muted">{{ blocked }}</p>
       <ChatComposer
@@ -483,20 +570,26 @@ function onDrop(event: DragEvent) {
       <div v-if="dragging" class="drop">{{ t('chat.dropFiles') }}</div>
     </div>
 
-    <RoomInfo v-if="showInfo && room" :room="room" @close="showInfo = false" />
+    <RoomInfo v-if="showInfo && room" :room="room" @close="showInfo = false" @threads="showThreads" />
 
-    <div v-if="menu" class="backdrop" @click="menu = null" @contextmenu.prevent="menu = null">
-      <div class="menu" :style="menu.style" @click.stop>
-        <EmojiPicker v-if="menu.kind === 'emoji'" @pick="react(menu.message, $event)" />
+    <div
+      v-if="menu"
+      class="backdrop"
+      @click="menu = null"
+      @contextmenu.prevent="menu = null"
+      @keydown.esc="menu = null"
+    >
+      <div v-focus-inside class="menu sheet" :style="menu.style" @click.stop>
+        <EmojiPicker v-if="menu.kind === 'emoji'" quick @pick="react(menu.message, $event)" />
         <template v-else>
-          <button v-for="[label, , action] in actions" :key="label" @click="run(action)">
-            {{ t(label) }}
+          <button v-for="[label, , action, icon] in actions" :key="label" @click="run(action)">
+            <component :is="icon" :size="18" aria-hidden="true" /> {{ t(label) }}
           </button>
         </template>
       </div>
     </div>
-    <div v-if="threads" class="overlay" @click.self="threads = null">
-      <div class="dialog" role="dialog" aria-modal="true" :aria-label="t('chat.threads')">
+    <div v-if="threads" class="overlay" @click.self="threads = null" @keydown.esc="threads = null">
+      <div v-focus-inside class="dialog" role="dialog" aria-modal="true" :aria-label="t('chat.threads')">
         <h2>{{ t('chat.threads') }}</h2>
         <p v-if="!threads.length" class="muted">{{ t('chat.noResults') }}</p>
         <button
@@ -508,10 +601,11 @@ function onDrop(event: DragEvent) {
           <span class="grow ellipsis">{{ item.thread.title }}</span>
           <span class="small muted">{{ t('chat.replies', { count: item.thread.numReplies }) }}</span>
         </button>
+        <button class="btn" @click="threads = null">{{ t('common.close') }}</button>
       </div>
     </div>
     <div v-if="consent" class="overlay">
-      <div class="dialog" role="alertdialog" aria-modal="true">
+      <div v-focus-inside class="dialog" role="alertdialog" aria-modal="true" :aria-label="t('call.consent')">
         <p>{{ t('call.consent') }}</p>
         <button class="btn primary" @click="agree">{{ t('call.agree') }}</button>
         <button class="btn" @click="consent = null">{{ t('common.cancel') }}</button>
@@ -575,6 +669,24 @@ header {
   /* Scroll position is kept by hand, Safari has no scroll anchoring. */
   overflow-anchor: none;
 }
+/* The pattern belongs to the window, so scrolling does not paint it again. */
+:root[data-wallpaper='dots'] .scroller {
+  background: radial-gradient(circle, color-mix(in srgb, var(--text) 11%, transparent) 1.3px, transparent 1.6px)
+    0 0 / 22px 22px;
+}
+:root[data-wallpaper='waves'] .scroller {
+  background: repeating-radial-gradient(
+    circle at 0 100%,
+    transparent 0 25px,
+    color-mix(in srgb, var(--text) 6%, transparent) 26px 27px,
+    transparent 28px 52px
+  );
+}
+:root[data-wallpaper='glow'] .scroller {
+  background:
+    radial-gradient(120% 70% at 100% 0, color-mix(in srgb, var(--accent) 16%, transparent), transparent),
+    radial-gradient(120% 70% at 0 100%, color-mix(in srgb, var(--accent-2) 12%, transparent), transparent);
+}
 /* Entries off screen are neither laid out nor painted. */
 .entry {
   content-visibility: auto;
@@ -611,9 +723,12 @@ header {
   max-width: min(75%, 620px);
   margin: 8px 0 0 auto;
   padding: 8px 12px;
-  border-radius: 16px;
+  --muted: var(--own-muted);
+  --link: var(--own-link);
+  border-radius: var(--bubble-radius);
+  border-end-end-radius: var(--bubble-corner);
+  color: var(--own-text);
   background: var(--own);
-  opacity: 0.85;
 }
 .pending .text {
   white-space: pre-wrap;
@@ -629,10 +744,14 @@ progress {
   width: 100%;
   accent-color: var(--accent);
 }
+.above {
+  position: relative;
+}
 .latest {
   position: absolute;
+  z-index: 1;
   inset-inline-end: 18px;
-  bottom: 84px;
+  bottom: 12px;
   border-radius: 50%;
   background: var(--surface);
   box-shadow: 0 4px 16px rgb(0 0 0 / 25%);

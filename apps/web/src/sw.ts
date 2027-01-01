@@ -2,7 +2,9 @@
 import {
   buildNotification,
   isNew,
+  isOver,
   loadPreferences,
+  type NotificationData,
   parsePush,
   PushClient,
   type PushHttp,
@@ -110,6 +112,7 @@ async function handlePush(raw: unknown): Promise<void> {
   const preferences = await loadPreferences()
   const words = texts(preferences.locale)
   await saveDiagnostics({ lastPushAt: Date.now() }).catch(() => undefined)
+  await closeWhere((item) => isOver(item.data as NotificationData | null))
 
   if (data.kind === 'activation') {
     const ok = await new PushClient(workerHttp(preferences.nextcloudRoot)).activate(data.token).then(
@@ -142,23 +145,23 @@ async function handlePush(raw: unknown): Promise<void> {
   await tell({ type: 'push-received' })
   const { event } = data
   const { title, options } = buildNotification(event, preferences)
-  const focused = (await windows()).filter((client) => client.focused)
-  const answers = await Promise.all(
-    focused.map((client) => isReading(client, event.room, event.kind === 'call')),
-  )
-  const reading = answers.includes(true)
-  await worker.registration.showNotification(title, reading ? { ...options, silent: true } : options)
+  const call = event.kind === 'call'
+  const answers = await Promise.all((await windows()).map((client) => ask(client, event.room, call)))
+  const reading = answers.includes('reading')
+  // Two ringtones at once help nobody, so an open window that rings is enough.
+  const quiet = { ...options, silent: true, vibrate: undefined }
+  await worker.registration.showNotification(title, reading || answers.includes('ringing') ? quiet : options)
   // Browsers require a notification for every push, so it is shown and removed again.
   if (reading) await closeWhere((item) => item.tag === options.tag)
 }
 
 /** The address of a window client can be the one it was opened with, so the page is asked instead. */
-function isReading(client: WindowClient, room: string | null, call: boolean): Promise<boolean> {
+function ask(client: WindowClient, room: string | null, call: boolean): Promise<string> {
   return new Promise((resolve) => {
     const { port1, port2 } = new MessageChannel()
-    port1.onmessage = (event) => resolve(event.data === true)
-    setTimeout(() => resolve(false), 500)
-    client.postMessage({ type: 'is-reading', room, call }, [port2])
+    port1.onmessage = (event) => resolve(String(event.data))
+    setTimeout(() => resolve(''), 500)
+    client.postMessage({ type: 'attention', room, call }, [port2])
   })
 }
 
@@ -173,12 +176,6 @@ async function placeholder(title: string): Promise<void> {
   await closeWhere((item) => item.tag === 'nemux-status')
 }
 
-interface NotificationData {
-  url?: string
-  room?: string | null
-  call?: boolean
-}
-
 worker.addEventListener('notificationclick', (event) => {
   event.notification.close()
   const data = (event.notification.data ?? {}) as NotificationData
@@ -189,6 +186,7 @@ worker.addEventListener('notificationclick', (event) => {
   const path = data.url ?? 'app/chats'
   event.waitUntil(
     (async () => {
+      if (event.action === 'read' && data.room && (await markRead(data.room))) return
       // Only windows of this app: matchAll() leaves out pages that the worker does not control.
       const [client] = await windows()
       if (client) {
@@ -200,6 +198,19 @@ worker.addEventListener('notificationclick', (event) => {
     })(),
   )
 })
+
+/** The same request that the app sends when somebody opens the conversation. */
+async function markRead(room: string): Promise<boolean> {
+  try {
+    const { nextcloudRoot } = await loadPreferences()
+    await workerHttp(nextcloudRoot).ocs('POST', `/apps/spreed/api/v1/chat/${encodeURIComponent(room)}/read`)
+    await tell({ type: 'push-received' })
+    return true
+  } catch {
+    // Signed out or offline: the conversation opens instead, and the app says what is wrong.
+    return false
+  }
+}
 
 worker.addEventListener('notificationclose', (event) => {
   const data = (event.notification.data ?? {}) as NotificationData

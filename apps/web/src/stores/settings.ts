@@ -1,21 +1,39 @@
-import { BRAND_THEMES, type BrandTheme } from '@nemux/auth'
+import { BRAND_THEMES, type BrandTheme, defaultBranding } from '@nemux/auth'
 import type { DevicePreferences } from '@nemux/call-engine'
 import { savePreferences } from '@nemux/notifications'
 import { defineStore } from 'pinia'
 import { computed, reactive, ref, watch, watchEffect } from 'vue'
 import { direction, hourCycle, languagePreference, locale } from '../i18n'
-import { defaultSounds, RINGTONES, SOUNDS, type SoundSettings } from '../lib/sounds'
+import { defaultSounds, readSounds, type SoundSettings } from '../lib/sounds'
+import { HEX, palette, paletteOf, tokens } from '../lib/theme'
 
 /** Appearance and device choices. Nothing in here identifies a person or grants access. */
 const KEY = 'nemux-talk:settings'
 
-const defaults = {
+export const DENSITIES = ['compact', 'comfortable', 'spacious'] as const
+export const BUBBLES = ['round', 'soft', 'square'] as const
+export const AVATARS = ['small', 'medium', 'large'] as const
+export const WALLPAPERS = ['none', 'dots', 'waves', 'glow'] as const
+
+/** Everything that "Reset the appearance" puts back. */
+const defaultAppearance = {
   /** "default" is the theme that the administrator has chosen. */
   theme: 'default' as 'default' | BrandTheme,
+  /** Empty: what fits best. "theme": the one of the theme, also when the organisation has its own. */
   accent: '',
   fontSize: 15,
-  compact: false,
+  density: 'comfortable' as (typeof DENSITIES)[number],
+  bubbles: 'round' as (typeof BUBBLES)[number],
+  avatars: 'medium' as (typeof AVATARS)[number],
+  wallpaper: 'none' as (typeof WALLPAPERS)[number],
+  /** Messages of one person in a row are shown as one block. */
+  grouping: true,
   reducedMotion: false,
+}
+const defaults = {
+  ...defaultAppearance,
+  /** Width of the list of conversations on large screens, 0 for the automatic one. */
+  sidebar: 0,
   language: 'auto',
   hourCycle: 'auto' as 'auto' | 'h23' | 'h12',
   outputDeviceId: '',
@@ -26,78 +44,72 @@ const defaults = {
   sounds: defaultSounds as SoundSettings,
 }
 export type Settings = typeof defaults
+export const SIDEBAR = { min: 260, max: 520 }
 
 export function readSettings(raw: string | null): Settings {
   const result = structuredClone(defaults)
+  let stored: Record<string, unknown> = {}
   try {
-    const stored = JSON.parse(raw ?? '{}') as Record<string, unknown>
+    stored = (JSON.parse(raw ?? '{}') ?? {}) as Record<string, unknown>
     for (const name of Object.keys(defaults) as (keyof Settings)[]) {
       if (typeof stored[name] === typeof defaults[name]) Object.assign(result, { [name]: stored[name] })
     }
   } catch {
     // Unreadable settings are replaced by the defaults.
   }
-  if (!(BRAND_THEMES as readonly string[]).includes(result.theme)) result.theme = 'default'
-  if (!/^(#[0-9a-f]{6})?$/i.test(result.accent)) result.accent = ''
-  const sounds: Partial<SoundSettings> = result.sounds ?? {}
-  const volume = Number(sounds.volume ?? defaultSounds.volume)
-  result.sounds = {
-    volume: Number.isFinite(volume) ? Math.min(1, Math.max(0, volume)) : defaultSounds.volume,
-    ringtone: RINGTONES.find((name) => name === sounds.ringtone) ?? defaultSounds.ringtone,
-    vibrate: sounds.vibrate !== false,
-    off: SOUNDS.filter((name) => Array.isArray(sounds.off) && sounds.off.includes(name)),
-  }
+  const oneOf = <T extends string>(names: readonly T[], value: string, fallback: T): T =>
+    names.find((name) => name === value) ?? fallback
+  result.theme = oneOf(BRAND_THEMES, result.theme, 'default' as BrandTheme)
+  if (result.accent !== 'theme' && !HEX.test(result.accent)) result.accent = ''
+  // Until alpha 2 there was a switch for the compact mode.
+  const density = stored.density === undefined && stored.compact === true ? 'compact' : result.density
+  result.density = oneOf(DENSITIES, density, 'comfortable')
+  result.bubbles = oneOf(BUBBLES, result.bubbles, 'round')
+  result.avatars = oneOf(AVATARS, result.avatars, 'medium')
+  result.wallpaper = oneOf(WALLPAPERS, result.wallpaper, 'none')
+  result.hourCycle = oneOf(['auto', 'h23', 'h12'] as const, result.hourCycle, 'auto')
+  result.sounds = readSounds(stored.sounds)
+  result.devices = { ...defaults.devices, ...(result.devices ?? {}) }
   result.fontSize = Math.min(22, Math.max(12, result.fontSize))
+  if (result.sidebar) result.sidebar = Math.min(SIDEBAR.max, Math.max(SIDEBAR.min, result.sidebar))
   return result
 }
 
-const channels = (color: string) => [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16))
-
-/** Relative luminance of WCAG, 0 for black and 1 for white. */
-function luminance(color: string): number {
-  const [r, g, b] = channels(color).map((channel) => {
-    const value = channel / 255
-    return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4
-  }) as [number, number, number]
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b
-}
-export function contrast(one: string, two: string): number {
-  const [light, dark] = [luminance(one), luminance(two)].sort((a, b) => b - a) as [number, number]
-  return (light + 0.05) / (dark + 0.05)
-}
-
-/** Text on the given colour. White is preferred as long as it reaches 4.2:1. */
-export const readableOn = (color: string): string =>
-  contrast('#ffffff', color) >= 4.2 ? '#ffffff' : '#000000'
-
-/** The same colour, but dark or light enough for text on this background. */
-export function readableText(color: string, background: string): string {
-  const target = luminance(background) > 0.5 ? 0 : 255
-  for (let share = 0; share < 1; share += 0.1) {
-    const mixed = channels(color).map((value) => Math.round(value + (target - value) * share))
-    const result = `#${mixed.map((value) => value.toString(16).padStart(2, '0')).join('')}`
-    if (contrast(result, background) >= 4.5) return result
-  }
-  return target ? '#ffffff' : '#000000'
-}
-/** --surface-2 and --surface in styles.css, where links are. */
-const BACKGROUNDS = { light: '#f4f6fb', dark: '#1a2233', amoled: '#0e1119' }
-
 export const useSettings = defineStore('settings', () => {
   const values = reactive(readSettings(localStorage.getItem(KEY)))
-  const brandColor = ref('#2f6bff')
+  const brandColor = ref(defaultBranding.primaryColor)
   const brandTheme = ref<BrandTheme>('system')
+  const brandAccents = ref<string[]>([])
+  /** The colour of Nextcloud, for the theme that follows it. */
+  const nextcloudColor = ref('')
   /** The administrator can decide that everybody sees the theme of the organisation. */
   const enforced = ref(false)
   const media = matchMedia('(prefers-color-scheme: dark)')
   const systemDark = ref(media.matches)
   media.addEventListener('change', (event) => (systemDark.value = event.matches))
 
-  const resolvedTheme = computed(() => {
-    const theme = enforced.value || values.theme === 'default' ? brandTheme.value : values.theme
-    return theme === 'system' ? (systemDark.value ? 'dark' : 'light') : theme
-  })
-  const dark = computed(() => resolvedTheme.value !== 'light')
+  /** 1. what the administrator enforces, 2. the person, 3. the organisation, 4. Nemux Talk. */
+  const preset = computed<BrandTheme>(() =>
+    enforced.value || values.theme === 'default' ? brandTheme.value : values.theme,
+  )
+  const resolvedTheme = computed(() => paletteOf(preset.value, systemDark.value))
+  const dark = computed(() => palette(resolvedTheme.value).scheme === 'dark')
+
+  /** The accent for a preset, "" for the one of the palette. */
+  function accentFor(name: string, choice = enforced.value ? '' : values.accent): string {
+    if (choice === 'theme') return name === 'nextcloud' ? nextcloudColor.value : ''
+    if (choice) return choice
+    if (brandColor.value.toLowerCase() !== defaultBranding.primaryColor) return brandColor.value
+    return name === 'nextcloud' ? nextcloudColor.value : ''
+  }
+  /** All colours as they would be with another preset, for the previews. */
+  const look = (name: string, choice?: string) =>
+    tokens(paletteOf(name, systemDark.value), accentFor(name, choice))
+  /** Pictures of people in the size that was chosen. */
+  const avatar = (size: number) =>
+    Math.round(size * { small: 0.8, medium: 1, large: 1.18 }[values.avatars])
+  const colors = computed(() => look(preset.value))
+  const accent = computed(() => accentFor(preset.value) || palette(resolvedTheme.value).accent)
 
   watch(values, () => localStorage.setItem(KEY, JSON.stringify(values)))
   watchEffect(() => {
@@ -106,24 +118,35 @@ export const useSettings = defineStore('settings', () => {
   })
   watchEffect(() => {
     const root = document.documentElement
-    const accent = (!enforced.value && values.accent) || brandColor.value
     root.dataset.theme = resolvedTheme.value
-    root.dataset.density = values.compact ? 'compact' : 'normal'
+    root.dataset.scheme = dark.value ? 'dark' : 'light'
+    root.style.colorScheme = dark.value ? 'dark' : 'light'
+    for (const [name, color] of Object.entries(colors.value)) root.style.setProperty(name, color)
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', colors.value['--sidebar']!)
+  })
+  watchEffect(() => {
+    const root = document.documentElement
+    root.dataset.density = values.density
+    root.dataset.bubbles = values.bubbles
+    root.dataset.wallpaper = enforced.value ? 'none' : values.wallpaper
     root.dataset.motion = values.reducedMotion ? 'reduced' : 'full'
     root.lang = locale.value
     root.dir = direction.value
-    root.style.setProperty('--accent', accent)
-    root.style.setProperty('--on-accent', readableOn(accent))
-    root.style.setProperty('--link', readableText(accent, BACKGROUNDS[resolvedTheme.value]))
     root.style.setProperty('--font-size', `${values.fontSize}px`)
   })
   watch(locale, (value) => void savePreferences({ locale: value }).catch(() => undefined), {
     immediate: true,
   })
 
+  function resetAppearance(): void {
+    Object.assign(values, structuredClone(defaultAppearance))
+  }
   function reset(): void {
     Object.assign(values, structuredClone(defaults))
     localStorage.removeItem(KEY)
   }
-  return { values, brandColor, brandTheme, enforced, dark, resolvedTheme, reset }
+  return {
+    values, brandColor, brandTheme, brandAccents, nextcloudColor, enforced, dark, preset, resolvedTheme, colors,
+    accent, look, avatar, resetAppearance, reset,
+  } // prettier-ignore
 })

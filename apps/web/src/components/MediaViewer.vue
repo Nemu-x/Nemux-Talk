@@ -1,20 +1,20 @@
 <script setup lang="ts">
 import { Download, X } from '@lucide/vue'
 import type { RichObject } from '@nemux/shared'
-import { computed, onMounted, useTemplateRef } from 'vue'
+import { computed } from 'vue'
 import { t } from '../i18n'
+import { vFocusInside } from '../lib/focus'
 import { filePreview, fileUrl } from '../lib/urls'
 
 const props = defineProps<{ file: RichObject }>()
 const emit = defineEmits<{ close: [] }>()
 const url = computed(() => fileUrl(props.file))
 const video = computed(() => props.file.mimetype?.startsWith('video/') ?? false)
-const closeButton = useTemplateRef<HTMLButtonElement>('closeButton')
-onMounted(() => closeButton.value?.focus())
 </script>
 
 <template>
   <div
+    v-focus-inside
     class="overlay viewer"
     role="dialog"
     aria-modal="true"
@@ -27,7 +27,7 @@ onMounted(() => closeButton.value?.focus())
       <a v-if="url" class="icon-btn" :href="url" :download="file.name" :aria-label="file.name"
         ><Download :size="20"
       /></a>
-      <button ref="closeButton" class="icon-btn" :aria-label="t('common.close')" @click="emit('close')">
+      <button class="icon-btn" :aria-label="t('common.close')" @click="emit('close')">
         <X :size="22" />
       </button>
     </div>

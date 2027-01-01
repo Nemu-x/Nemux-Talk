@@ -7,9 +7,11 @@ import {
   media,
   openTracks,
   signIn,
+  sounds,
   watchCalls,
+  watchSounds,
 } from '../support/browser'
-import { Client, endCalls, ROOT, sql } from '../support/nextcloud'
+import { APP, Client, endCalls, ROOT, sql } from '../support/nextcloud'
 
 /** Runs with peer connections, with the High Performance Backend, and through TURN only. */
 const RELAY = process.env.NEMUX_RELAY_ONLY === '1'
@@ -37,6 +39,7 @@ test.beforeAll(async () => {
 async function open(browser: Browser, user: string, path: string): Promise<Page> {
   const context = await browser.newContext({ permissions: ['camera', 'microphone'] })
   await watchCalls(context, RELAY)
+  await watchSounds(context)
   const page = await context.newPage()
   await signIn(page, user, path)
   return page
@@ -193,14 +196,24 @@ test('stops ringing when the caller gives up, and can be declined', async ({ bro
   const { token } = await alice.api.createOneToOne('bob')
   const caller = await open(browser, 'alice', `app/chat/${token}`)
   const callee = await open(browser, 'bob', 'app/chats')
+  // Browsers allow sound after the page was used once.
+  await callee.locator('h1').first().click()
   await caller.getByTestId('call-audio').click()
   const incoming = callee.getByTestId('incoming-call')
   await expect(incoming).toBeVisible({ timeout: 45_000 })
   await expect(incoming).toBeFocused()
+  await expect.poll(async () => (await sounds(callee)).length, { message: 'the ringtone' }).toBeGreaterThan(0)
   await picture(callee, 'incoming')
+  await callee.waitForTimeout(5000)
+  const rings = (await sounds(callee)).filter((item) => item.seconds > 2)
+  for (const [index, ring] of rings.slice(1).entries())
+    expect(ring.at - rings[index]!.at, 'one after the other, never two at once').toBeGreaterThan(3500)
   await caller.getByTestId('leave-call').click()
   await expect(incoming).toHaveCount(0)
   await expect(callee.locator('.toast')).toContainText('Missed call')
+  const before = (await sounds(callee)).length
+  await callee.waitForTimeout(5000)
+  expect(await sounds(callee), 'silence after the call').toHaveLength(before)
 
   await caller.getByTestId('call-audio').click()
   await expect(incoming).toBeVisible({ timeout: 45_000 })
@@ -209,6 +222,28 @@ test('stops ringing when the caller gives up, and can be declined', async ({ bro
   await expect(status(caller)).toHaveAttribute('data-status', 'ringing')
   await caller.getByTestId('leave-call').click()
   await close(caller, callee)
+})
+
+test('goes on in a phone when somebody goes back', async ({ browser }) => {
+  const { token } = await alice.api.createOneToOne('bob')
+  const page = await open(browser, 'alice', 'app/chats')
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto(`${APP}app/chat/${token}`)
+  await page.getByTestId('call-audio').click()
+  await expect(status(page)).toHaveAttribute('data-status', 'ringing')
+  await page.getByTestId('call-devices').click()
+  await expect(page.getByTestId('call').getByTestId('microphone')).toBeVisible()
+  await page.goBack()
+  await expect(page.getByTestId('call')).toHaveClass(/minimized/)
+  await expect(page.getByTestId('composer'), 'the conversation is there').toBeVisible()
+  const [bar, back] = [page.getByTestId('call'), page.getByTestId('chat-back')]
+  const [above, below] = [(await bar.boundingBox())!, (await back.boundingBox())!]
+  expect(above.y + above.height, 'covers nothing').toBeLessThanOrEqual(below.y)
+  await bar.getByRole('button').click()
+  await page.getByTestId('leave-call').click()
+  await expect(page.getByTestId('call')).toHaveCount(0)
+  await expect(page).toHaveURL(new RegExp(`/app/chat/${token}$`))
+  await close(page)
 })
 
 test('goes on without a microphone', async ({ browser }) => {

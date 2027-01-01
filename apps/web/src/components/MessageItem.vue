@@ -14,6 +14,7 @@ import { formatTime, t } from '../i18n'
 import { previewText } from '../lib/markdown'
 import { services } from '../lib/services'
 import { attachments, filePreview, fileUrl } from '../lib/urls'
+import { useSettings } from '../stores/settings'
 import AvatarImage from './AvatarImage.vue'
 import RichText from './RichText'
 
@@ -36,6 +37,7 @@ const emit = defineEmits<{
   media: [file: RichObject]
 }>()
 
+const settings = useSettings()
 const own = computed(
   () => props.message.actorType === 'users' && props.message.actorId === services().user.id,
 )
@@ -67,7 +69,7 @@ const markBroken = (id: string) => (brokenPreviews.value = new Set(brokenPreview
       class="author"
       :user-id="message.actorType === 'users' ? message.actorId : null"
       :name="message.actorDisplayName"
-      :size="34"
+      :size="settings.avatar(34)"
     />
     <div class="bubble">
       <strong v-if="showAuthor && !own && !grouped" class="name small">
@@ -195,15 +197,18 @@ const markBroken = (id: string) => (brokenPreviews.value = new Set(brokenPreview
   max-width: min(75%, 620px);
   min-width: 0;
   padding: 8px 12px;
-  border-radius: 16px;
-  border-end-start-radius: 5px;
-  background: var(--surface);
+  border-radius: var(--bubble-radius);
+  border-end-start-radius: var(--bubble-corner);
+  background: var(--bubble);
   overflow-wrap: anywhere;
 }
 .own .bubble {
+  --muted: var(--own-muted);
+  --link: var(--own-link);
+  color: var(--own-text);
   background: var(--own);
-  border-end-start-radius: 16px;
-  border-end-end-radius: 5px;
+  border-end-start-radius: var(--bubble-radius);
+  border-end-end-radius: var(--bubble-corner);
 }
 .highlighted .bubble {
   outline: 2px solid var(--accent);
@@ -268,9 +273,11 @@ footer {
   border: 1px solid var(--line);
   border-radius: 15px;
   background: var(--surface-2);
+  color: var(--text);
 }
 .reactions button[aria-pressed='true'] {
   border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
 }
 .thread {
   display: flex;

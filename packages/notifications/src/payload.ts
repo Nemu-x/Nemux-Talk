@@ -21,6 +21,8 @@ export interface NotificationEvent {
   /** Missing when this device does not want previews. */
   title: string
   body: string
+  /** Unix seconds of what happened, which can be earlier than the push. */
+  at: number
   /** Unix seconds after which a call does not ring any more. */
   expires: number
 }
@@ -56,9 +58,30 @@ export function parsePush(raw: unknown): PushEventData {
   if (!kind) return unknown
   return {
     kind: 'notification',
-    event: { kind, id, room, title: text(data.title), body: text(data.body), expires: Number(data.exp) || 0 },
+    event: {
+      kind,
+      id,
+      room,
+      title: text(data.title),
+      body: text(data.body),
+      at: Number(data.at) || 0,
+      expires: Number(data.exp) || 0,
+    },
   }
 }
+
+/** What this app keeps with a notification that it shows. */
+export interface NotificationData {
+  url?: string
+  room?: string | null
+  /** It rings, and is not a missed call. */
+  call?: boolean
+  /** Unix seconds */
+  expires?: number
+}
+/** A ringing notification that the server could not take back, because the device was offline. */
+export const isOver = (data: NotificationData | null | undefined, now = Date.now()): boolean =>
+  data?.call === true && Boolean(data.expires) && now / 1000 > data.expires! + CLOCK_TOLERANCE
 
 /** Path below the app base. Built from the checked token only, never from a pushed address. */
 export function deepLink(event: NotificationEvent): string {
@@ -84,6 +107,7 @@ const TEXT = {
     testBody: 'Push notifications reach this device.',
     open: 'Open',
     dismiss: 'Dismiss',
+    read: 'Mark as read',
   },
   ru: {
     message: 'Новое сообщение',
@@ -101,6 +125,7 @@ const TEXT = {
     testBody: 'Push-уведомления доходят до этого устройства.',
     open: 'Открыть',
     dismiss: 'Скрыть',
+    read: 'Прочитано',
   },
 } as const
 
@@ -113,9 +138,16 @@ export interface NotificationView {
   title: string
   options: NotificationOptions & {
     renotify?: boolean
+    timestamp?: number
     vibrate?: number[]
     actions?: { action: string; title: string }[]
   }
+}
+
+const READABLE: readonly NotificationKind[] = ['message', 'mention', 'reply']
+const VIBRATION: Partial<Record<NotificationKind, number[]>> = {
+  call: [500, 250, 500, 250, 500],
+  mention: [180, 90, 180],
 }
 
 export function buildNotification(
@@ -129,6 +161,7 @@ export function buildNotification(
   const rings = kind === 'call'
   // A late call gets the neutral text, since the pushed one says that somebody is calling now.
   const preview = preferences.preview && event.title !== '' && !late
+  const vibrate = preferences.sound ? VIBRATION[kind] : undefined
   const about = rings || kind === 'missed' ? 'call' : 'chat'
   return {
     title: preview ? event.title : preferences.appName,
@@ -137,9 +170,12 @@ export function buildNotification(
       tag: event.room && (preferences.group || about === 'call') ? `${about}:${event.room}` : event.id,
       renotify: true,
       silent: !preferences.sound,
-      ...(rings && preferences.sound ? { vibrate: [500, 250, 500, 250, 500] } : {}),
+      ...(vibrate ? { vibrate } : {}),
+      // A path of this server. The page has stored it, and it is the icon of the organisation.
+      ...(/^\/(?!\/)/.test(preferences.icon) ? { icon: preferences.icon } : {}),
+      ...(event.at ? { timestamp: event.at * 1000 } : {}),
       requireInteraction: rings,
-      data: { id: event.id, room: event.room, call: rings, url: deepLink(event) },
+      data: { id: event.id, room: event.room, call: rings, expires: event.expires, url: deepLink(event) },
       ...(rings
         ? {
             actions: [
@@ -147,7 +183,9 @@ export function buildNotification(
               { action: 'dismiss', title: words.dismiss },
             ],
           }
-        : {}),
+        : event.room && READABLE.includes(kind)
+          ? { actions: [{ action: 'read', title: words.read }] }
+          : {}),
     },
   }
 }

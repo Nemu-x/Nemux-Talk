@@ -4,6 +4,7 @@ import type { FileEntry } from '@nemux/talk-api'
 import { onMounted, ref, shallowRef } from 'vue'
 import { t } from '../i18n'
 import { errorText } from '../lib/errors'
+import { vFocusInside } from '../lib/focus'
 import { services } from '../lib/services'
 
 const emit = defineEmits<{ pick: [path: string]; close: [] }>()
@@ -32,7 +33,7 @@ onMounted(() => open(''))
 
 <template>
   <div class="overlay" @click.self="emit('close')" @keydown.esc="emit('close')">
-    <div class="dialog" role="dialog" aria-modal="true" :aria-label="t('upload.pick')">
+    <div v-focus-inside class="dialog" role="dialog" aria-modal="true" :aria-label="t('upload.pick')">
       <h2 class="ellipsis">{{ folder || t('upload.pick') }}</h2>
       <p v-if="error" role="alert">{{ errorText(error) }}</p>
       <p v-else-if="loading" class="muted">{{ t('common.loading') }}</p>

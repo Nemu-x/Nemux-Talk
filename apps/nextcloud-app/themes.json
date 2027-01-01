@@ -1,0 +1,69 @@
+{
+  "presets": ["system", "nextcloud", "dark", "graphite", "nord", "amoled", "forest", "lavender", "light", "enterprise"],
+  "adaptive": {
+    "system": { "light": "light", "dark": "dark" },
+    "nextcloud": { "light": "nextcloud-light", "dark": "nextcloud-dark" }
+  },
+  "palettes": {
+    "light": {
+      "scheme": "light", "bg": "#e9f1f8", "nav": "#dce8f3", "navText": "#44586d", "sidebar": "#f8fbfe",
+      "surface": "#ffffff", "raised": "#eff5fa", "hover": "#e2ecf5", "line": "#cfddea", "bubble": "#ffffff",
+      "text": "#0f2030", "soft": "#3b4f64", "muted": "#506376", "accent": "#1a6fd4", "accent2": "#0c8599",
+      "ok": "#17733f", "warn": "#8a5300", "danger": "#c22638", "call": "#0c1a29", "callRaised": "#1d3145"
+    },
+    "dark": {
+      "scheme": "dark", "bg": "#0b0f18", "nav": "#080b12", "navText": "#98a3ba", "sidebar": "#101522",
+      "surface": "#151b2a", "raised": "#1c2436", "hover": "#242e45", "line": "#29344d", "bubble": "#1c2436",
+      "text": "#e8ecf5", "soft": "#bcc5d8", "muted": "#9ca7bd", "accent": "#3b72ff", "accent2": "#35c9e0",
+      "ok": "#4cc98a", "warn": "#f2c14e", "danger": "#ff7c88", "call": "#080c15", "callRaised": "#232d44"
+    },
+    "graphite": {
+      "scheme": "dark", "bg": "#17181a", "nav": "#101112", "navText": "#a6a9af", "sidebar": "#1c1d20",
+      "surface": "#222427", "raised": "#2b2e32", "hover": "#34383d", "line": "#3b3f45", "bubble": "#2b2e32",
+      "text": "#eeeeef", "soft": "#c8cacd", "muted": "#abaeb4", "accent": "#f08a3c", "accent2": "#f2c14e",
+      "ok": "#62c48c", "warn": "#f2c14e", "danger": "#ff8a86", "call": "#111214", "callRaised": "#303338"
+    },
+    "nord": {
+      "scheme": "dark", "bg": "#2e3440", "nav": "#262b35", "navText": "#b7c1d3", "sidebar": "#323947",
+      "surface": "#3b4252", "raised": "#434c5e", "hover": "#4c566a", "line": "#566177", "bubble": "#3b4252",
+      "text": "#eceff4", "soft": "#d8dee9", "muted": "#c3ccdb", "accent": "#88c0d0", "accent2": "#cfa5c8",
+      "ok": "#b4cf9d", "warn": "#ebcb8b", "danger": "#f5b0b6", "call": "#242933", "callRaised": "#434c5e"
+    },
+    "amoled": {
+      "scheme": "dark", "bg": "#000000", "nav": "#000000", "navText": "#9c9ca8", "sidebar": "#000000",
+      "surface": "#0b0b0d", "raised": "#161619", "hover": "#212126", "line": "#2a2a30", "bubble": "#161619",
+      "text": "#f3f3f6", "soft": "#c4c4cc", "muted": "#a0a0ab", "accent": "#a970ff", "accent2": "#3dd6c6",
+      "ok": "#43cf87", "warn": "#f5c451", "danger": "#ff7683", "call": "#000000", "callRaised": "#232328"
+    },
+    "forest": {
+      "scheme": "dark", "bg": "#0f1a14", "nav": "#0a130e", "navText": "#9dbaa7", "sidebar": "#13211a",
+      "surface": "#192b21", "raised": "#21372a", "hover": "#2a4535", "line": "#305040", "bubble": "#21372a",
+      "text": "#e9f4ec", "soft": "#c0d6c7", "muted": "#a6c0af", "accent": "#4fb878", "accent2": "#dfb964",
+      "ok": "#68d492", "warn": "#e8c26a", "danger": "#ff948e", "call": "#0a130e", "callRaised": "#264132"
+    },
+    "lavender": {
+      "scheme": "light", "bg": "#f1ecfa", "nav": "#e6ddf5", "navText": "#584b72", "sidebar": "#fbf9ff",
+      "surface": "#ffffff", "raised": "#f4effb", "hover": "#e9e0f7", "line": "#d9cded", "bubble": "#ffffff",
+      "text": "#261b3a", "soft": "#4b3f63", "muted": "#61557a", "accent": "#7a4fd0", "accent2": "#b83a78",
+      "ok": "#1b7344", "warn": "#875000", "danger": "#bd2549", "call": "#1c1430", "callRaised": "#372a55"
+    },
+    "enterprise": {
+      "scheme": "light", "bg": "#f1f3f5", "nav": "#1f2c3c", "navText": "#c3cddb", "sidebar": "#fafbfc",
+      "surface": "#ffffff", "raised": "#f0f2f4", "hover": "#e4e8ec", "line": "#d2d8de", "bubble": "#ffffff",
+      "text": "#1a222c", "soft": "#414d5b", "muted": "#566270", "accent": "#1f5f8b", "accent2": "#96610c",
+      "ok": "#1d7245", "warn": "#855200", "danger": "#b92d2d", "call": "#17212d", "callRaised": "#2c3b4d"
+    },
+    "nextcloud-light": {
+      "scheme": "light", "bg": "#f0f0f0", "nav": "#e8e8e8", "navText": "#4d4d4d", "sidebar": "#ffffff",
+      "surface": "#ffffff", "raised": "#f3f3f3", "hover": "#e9e9e9", "line": "#d8d8d8", "bubble": "#ffffff",
+      "text": "#222222", "soft": "#454545", "muted": "#5c5c5c", "accent": "#00679e", "accent2": "#7c4a9c",
+      "ok": "#1f7041", "warn": "#855200", "danger": "#bf2b2b", "call": "#171717", "callRaised": "#333333"
+    },
+    "nextcloud-dark": {
+      "scheme": "dark", "bg": "#171717", "nav": "#0f0f0f", "navText": "#a8a8a8", "sidebar": "#1b1b1b",
+      "surface": "#212121", "raised": "#2a2a2a", "hover": "#343434", "line": "#3a3a3a", "bubble": "#2a2a2a",
+      "text": "#ebebeb", "soft": "#c6c6c6", "muted": "#ababab", "accent": "#0091d6", "accent2": "#c29bdc",
+      "ok": "#5fc48b", "warn": "#f0c050", "danger": "#ff8a8a", "call": "#111111", "callRaised": "#303030"
+    }
+  }
+}

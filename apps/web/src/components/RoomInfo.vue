@@ -13,7 +13,7 @@ import AvatarImage from './AvatarImage.vue'
 import ContactSearch from './ContactSearch.vue'
 
 const props = defineProps<{ room: Room }>()
-const emit = defineEmits<{ close: [] }>()
+const emit = defineEmits<{ close: []; threads: [] }>()
 const { api, capabilities } = services()
 const rooms = useRooms()
 const ui = useUi()
@@ -116,6 +116,9 @@ const selected = (event: Event) => Number((event.target as HTMLSelectElement).va
     >
       {{ t('info.markUnread') }}
     </button>
+    <button v-if="capabilities.has('threads')" class="item" @click="emit('threads')">
+      {{ t('chat.threads') }}
+    </button>
 
     <h2 class="section">{{ t('info.participants') }} ({{ participants.length }})</h2>
     <button v-if="moderator && isGroup(room)" class="btn" @click="adding = !adding">
@@ -155,6 +158,7 @@ aside {
   overflow-y: auto;
   background: var(--surface);
   border-inline-start: 1px solid var(--line);
+  overscroll-behavior: contain;
 }
 .close {
   position: absolute;
@@ -178,17 +182,13 @@ aside {
 .select {
   width: auto;
 }
-input[type='checkbox'] {
-  width: 22px;
-  height: 22px;
-  accent-color: var(--accent);
-}
 @media (max-width: 1100px) {
   aside {
     position: fixed;
     inset: 0;
     z-index: 25;
     width: auto;
+    border: 0;
   }
 }
 </style>
