@@ -7,7 +7,7 @@ What has been verified, and by what. "CI" means the automated tests in [Testing]
 | Component | Version | Verified |
 | --- | --- | --- |
 | Nextcloud 34 | 34.0.7 with Talk 24.0.11 | CI, everything below |
-| Nextcloud 33 | 33.0.12 with Talk 23.0.16 | CI with PostgreSQL: installation, removal, API, notifications, browser, calls direct and with the High Performance Backend. By hand: not tested |
+| Nextcloud 33 | 33.0.12 with Talk 23.0.16 | CI with PostgreSQL: installation, removal, API, notifications, browser, calls direct and with the High Performance Backend. By hand: not tested. Nextcloud's own notifications have no Web Push there |
 | Notifications | 7.0.1 | CI, both kinds of push next to each other |
 | PHP | 8.2 to 8.5 | Version of the official container with Apache and `mod_php`, and with Nginx and PHP-FPM: CI. 8.2 and 8.5: syntax |
 | PostgreSQL | 17 | CI |

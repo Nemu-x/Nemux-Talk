@@ -31,7 +31,10 @@ const previous = git('tag', '--merged', 'HEAD', '--sort=-creatordate', 'v*')
 if (previous && review) {
   const changed = git('diff', '--name-only', previous, 'HEAD').split('\n')
   for (const file of changed.filter((name) => SENSITIVE.some((pattern) => pattern.test(name))))
-    need(review.includes(file.split('/').pop()), `${reviewFile} does not mention ${file}, changed since ${previous}`)
+    need(
+      review.includes(file.split('/').pop()),
+      `${reviewFile} does not mention ${file}, changed since ${previous}`,
+    )
 }
 need(
   /^Release approved by the owner: yes, \d{4}-\d{2}-\d{2}/m.test(review),

@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
-import { Client, occ, PASSWORD, runPushJob, shell, sql } from '../support/nextcloud'
+import { Client, occ, PASSWORD, runPushJob, shell, sql, STOCK_PUSH } from '../support/nextcloud'
 import { type Device, PushReceiver } from '../support/push-receiver'
 
 const PUSH = '/apps/nemux_talk/api/v1/push'
@@ -379,7 +379,7 @@ describe('calls', () => {
 })
 
 describe('the notifications of Nextcloud', () => {
-  it('keep their own subscription in the same browser session', async () => {
+  it.skipIf(!STOCK_PUSH)('keep their own subscription in the same browser session', async () => {
     const stock = receiver.device()
     const body = {
       endpoint: stock.endpoint,

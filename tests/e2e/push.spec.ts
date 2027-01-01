@@ -1,6 +1,6 @@
 import { expect, type Page, test } from '@playwright/test'
 import { APP, connectPush, notifications, SCOPE, signIn } from '../support/browser'
-import { Client, ORIGIN, occ, ROOT, shell } from '../support/nextcloud'
+import { Client, ORIGIN, occ, ROOT, shell, STOCK_PUSH } from '../support/nextcloud'
 import { type Device, PushReceiver } from '../support/push-receiver'
 
 let receiver: PushReceiver
@@ -226,12 +226,18 @@ test.describe('isolation', () => {
   test('leaves workers, caches, manifests and pages of other apps alone', async ({ page }) => {
     await connectPush(page, receiver)
     await signIn(page, 'bob')
-    await page.goto(`${ROOT}/index.php/settings/user`)
-    // Nextcloud registers the worker of its own notifications here.
-    await page.waitForFunction(async () =>
-      (await navigator.serviceWorker.getRegistrations()).some((item) =>
-        item.active?.scriptURL.endsWith('/apps/notifications/service-worker.js'),
-      ),
+    // Nextcloud registers the worker of its own notifications here. Before version 34 there is
+    // none, but the one of the files app.
+    const [place, script] = STOCK_PUSH
+      ? ['settings/user', '/apps/notifications/service-worker.js']
+      : ['apps/files/', '/preview-service-worker.js']
+    await page.goto(`${ROOT}/index.php/${place}`)
+    await page.waitForFunction(
+      async (name) =>
+        (await navigator.serviceWorker.getRegistrations()).some((item) =>
+          item.active?.scriptURL.split('?')[0]!.endsWith(name),
+        ),
+      script,
     )
     const others = (await workers(page)).filter((item) => !item.includes('nemux_talk'))
     await page.evaluate(async () => {

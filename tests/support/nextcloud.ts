@@ -20,6 +20,8 @@ export const occ = (...args: string[]) =>
 export const shell = (command: string) => docker('nemux-nextcloud', 'sh', '-c', command)
 /** Main version of the server in this run, see scripts/ci/nextcloud.sh. */
 export const NEXTCLOUD = process.env.NEMUX_NEXTCLOUD || '34'
+/** The Notifications app has a Web Push of its own since Nextcloud 34. Before, it only keeps a list. */
+export const STOCK_PUSH = NEXTCLOUD !== '33'
 /** The same database as in scripts/ci/nextcloud.sh. */
 export const MYSQL = process.env.NEMUX_DB === 'mysql'
 export const sql = (query: string) =>

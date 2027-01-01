@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { afterAll, beforeAll, expect, it } from 'vitest'
-import { APP, Client, NEXTCLOUD, occ, ORIGIN, sql } from '../support/nextcloud'
+import { APP, Client, NEXTCLOUD, occ, ORIGIN, sql, STOCK_PUSH } from '../support/nextcloud'
 import { type Device, PushReceiver } from '../support/push-receiver'
 import { snapshot } from '../support/snapshot'
 
@@ -32,7 +32,12 @@ let before: Awaited<ReturnType<typeof snapshot>>
 
 async function stockStillWorks(text: string): Promise<void> {
   await alice.send(token, text)
-  expect((await stock.take()).payload).toMatchObject({ app: 'spreed', type: 'chat' })
+  if (STOCK_PUSH) {
+    expect((await stock.take()).payload).toMatchObject({ app: 'spreed', type: 'chat' })
+    return
+  }
+  const { data } = await bob.http.ocs<object[]>('GET', '/apps/notifications/api/v2/notifications')
+  expect(JSON.stringify(data)).toContain(text)
 }
 
 /** What people do in Talk, through its own API. Carol has no device, so nothing is pushed. */
@@ -60,15 +65,17 @@ beforeAll(async () => {
   ;[alice, bob, carol] = await Promise.all(['alice', 'bob', 'carol'].map((user) => Client.login(user)))
   token = (await alice.api.createOneToOne('bob')).token
   stock = receiver.device()
-  const body = {
-    endpoint: stock.endpoint,
-    uaPublicKey: stock.keys.p256dh,
-    auth: stock.keys.auth,
-    appTypes: 'all',
+  if (STOCK_PUSH) {
+    const body = {
+      endpoint: stock.endpoint,
+      uaPublicKey: stock.keys.p256dh,
+      auth: stock.keys.auth,
+      appTypes: 'all',
+    }
+    await bob.http.ocs('POST', STOCK, { body })
+    const { activationToken } = (await stock.take()).payload
+    await bob.http.ocs('POST', `${STOCK}/activate`, { body: { activationToken } })
   }
-  await bob.http.ocs('POST', STOCK, { body })
-  const { activationToken } = (await stock.take()).payload
-  await bob.http.ocs('POST', `${STOCK}/activate`, { body: { activationToken } })
   await stockStillWorks('Before the installation')
   await talkStillWorks()
   before = await snapshot()
@@ -83,7 +90,7 @@ beforeAll(async () => {
 })
 afterAll(() => receiver.stop())
 
-it('has the files of other apps to compare with', () => {
+it.skipIf(!STOCK_PUSH)('has the files of other apps to compare with', () => {
   const routes = before.routes as Record<string, string>
   expect(routes['/index.php/apps/notifications/service-worker.js']).toMatch(/^200 \| \w+\/javascript/)
   expect(before.subscriptions).toContain(stock.endpoint)

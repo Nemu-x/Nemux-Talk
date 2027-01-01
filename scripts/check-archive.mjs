@@ -19,11 +19,20 @@ const ALLOWED = [
   /^templates\/[a-z]+\.php$/,
   /^web\/(LICENSES\.txt|vite-manifest\.json|worker\.js|assets\/[\w-]+-[\w-]{8}\.(js|css)|icons\/[a-z0-9-]+\.png)$/,
 ]
-const REQUIRED = ['appinfo/info.xml', 'LICENSE', 'web/worker.js', 'web/vite-manifest.json', 'web/LICENSES.txt']
+const REQUIRED = [
+  'appinfo/info.xml',
+  'LICENSE',
+  'web/worker.js',
+  'web/vite-manifest.json',
+  'web/LICENSES.txt',
+]
 const FORBIDDEN = [
   [/-----BEGIN [A-Z ]*PRIVATE KEY-----/, 'a private key'],
   [/nemux-test-|Alice Example|localhost:8443/, 'data of the tests'],
-  [/\b(?:10\.\d{1,3}|192\.168|172\.(?:1[6-9]|2\d|3[01]))\.\d{1,3}\.\d{1,3}\b/, 'an address of a private network'],
+  [
+    /\b(?:10\.\d{1,3}|192\.168|172\.(?:1[6-9]|2\d|3[01]))\.\d{1,3}\.\d{1,3}\b/,
+    'an address of a private network',
+  ],
   [/sourceMappingURL=/, 'a source map'],
   [/\b(?:ghp|gho|ghs|github_pat|glpat|xox[bp])[_-][\w-]{16,}/, 'an access token'],
 ]
