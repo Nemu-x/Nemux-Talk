@@ -5,7 +5,7 @@ Every check runs in GitHub Actions. Each job starts its own temporary Nextcloud 
 | Workflow | What it does |
 | --- | --- |
 | [CI](../.github/workflows/ci.yml) | Repository rules, translations, format, lint, types, unit tests with coverage, build, size, app archive, signing with a made-up certificate, PHP syntax, App Store schema |
-| [Integration](../.github/workflows/integration.yml) | The real API client and the server part against Nextcloud and Talk, and the lifecycle of the app |
+| [Integration](../.github/workflows/integration.yml) | The real API client and the server part against Nextcloud and Talk, and the lifecycle of the app. Each on PostgreSQL 17 and MySQL 8.0 |
 | [E2E](../.github/workflows/e2e.yml) | Chromium, Firefox, WebKit, phone sizes, calls, Nextcloud in a folder, the container behind Apache |
 | [Security](../.github/workflows/security.yml) | CodeQL, PHPStan, gitleaks, known vulnerabilities, licences, container scan |
 | [Performance](../.github/workflows/performance.yml) | 20,000 messages and 5,000 conversations in memory; a group of 200 devices next to 10,000 registered ones; a list of 300 conversations |
@@ -35,7 +35,7 @@ The push service of a browser cannot be used in CI. [`push-receiver.ts`](../test
 
 ## Other apps stay as they are
 
-`tests/lifecycle` starts without Nemux Talk and takes a [snapshot](../tests/support/snapshot.ts): every script and manifest that other apps serve (byte for byte), their push subscriptions, tables, settings, background jobs, all files outside of `custom_apps/nemux_talk`, and Nextcloud's own integrity check. After installing, updating, removing and installing again, the snapshot has to be the same. Nextcloud's own push has to arrive after each step.
+`tests/lifecycle` starts without Nemux Talk and takes a [snapshot](../tests/support/snapshot.ts): every script and manifest that other apps serve (byte for byte), their push subscriptions, tables, settings, background jobs, all files outside of `custom_apps/nemux_talk`, and Nextcloud's own integrity check. Then it installs the published archive of alpha 1, sets a branding, registers a device and updates to the current version. After installing, updating, limiting to a group, disabling, removing and installing again, the snapshot has to be the same. The old subscription, the key, the icons and the identity of the installed app have to survive the update. Nextcloud's own push has to arrive after each step.
 
 The browser test registers Nemux Talk next to the worker of Nextcloud's notifications. It compares the list of workers after switching notifications on, disabling and enabling the app, and signing out.
 
@@ -43,9 +43,29 @@ The browser test registers Nemux Talk next to the worker of Nextcloud's notifica
 
 ## Calls
 
-Chromium sends a generated picture and sound. A call counts as connected when packets and frames keep arriving, not when the connection says so. The same tests run with direct connections, with the High Performance Backend and Janus, and with `iceTransportPolicy: relay` through coturn. One of them has the official web client of Talk on the other side.
+Real browsers with generated pictures and beeps, real connections, a real backend. Nothing of the call itself is replaced. Sound counts as delivered when
 
-The Android, iOS and desktop clients of Talk have not been tested against Nemux Talk.
+1. packets keep arriving,
+2. the **decoded** sound is loud enough. It is measured on the received track, or from the energy in the statistics of the connection on machines without a sound card,
+3. the element that plays it runs and is not muted.
+
+| Scenario | Direct | HPB | TURN only |
+| --- | --- | --- | --- |
+| Two people with picture, one-to-one | ✓ | ✓ | ✓ |
+| Group, somebody comes later and turns the camera on during the call | ✓ | ✓ | ✓ |
+| Official web client of Talk ↔ Nemux Talk, both directions | ✓ | ✓ | ✓ |
+| Chromium ↔ Firefox, Firefox ↔ Firefox, sound only | ✓ | ✓ | |
+| The other side hangs up: Nemux Talk, or the official client | ✓ | ✓ | ✓ |
+| Muting gives silence, unmuting gives sound, another microphone | ✓ | ✓ | ✓ |
+| Network away for 8 seconds | ✓ | ✓ | ✓ |
+| Caller gives up, call is declined | ✓ | ✓ | ✓ |
+| Session dropped by the server before calling | ✓ | ✓ | ✓ |
+| Signaling server restarts while the window is open | | ✓ | |
+| Media server restarts during a call | | ✓ | |
+
+Unit tests with made-up connections cover the decisions in between: no answer, left or only disconnected, removed by a moderator, silent streams. They prove logic, not sound.
+
+The Android, iOS and desktop clients of Talk have not been tested against Nemux Talk. "Network away" cuts the connection of the page to the server; cutting the media between two processes on one machine is not possible there.
 
 ## Pictures
 

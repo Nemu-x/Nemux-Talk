@@ -2,12 +2,12 @@
 
 CI checks the protocol, the service worker and the handling of notifications, with a stand-in for the push service of the browser. It cannot show that a phone with a locked screen wakes up. Only a person with a device can, and this page collects the results.
 
-**Tested so far:** background notifications on Android, by hand, with Nextcloud 34 and Talk 24. They arrive. The browser, the versions and the single steps below were not written down, so the rows stay open until somebody goes through the list. Calls are still being tested.
+**Tested so far:** Firefox on Android as installed app, by hand, with alpha 1, Nextcloud 34.0.7 and Talk 24.0.11. Messages arrived in the background and with the app closed, and incoming calls in the background. The versions of Android and Firefox and the other steps below were not written down, so this row is only partly done. Nobody has repeated it with alpha 2 yet.
 
 | # | System | Browser | Messages | Call rings | Missed call | Click opens chat | Result |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | 1 | Android | Chrome, installed | | | | | pending |
-| 2 | Android | Firefox, installed | | | | | pending |
+| 2 | Android | Firefox, installed | alpha 1: arrive, also with the app closed | alpha 1: notification arrives, sound not checked | | | partly |
 | 3 | Android | Edge, installed | | | | | pending |
 | 4 | iOS 16.4 or newer | Home Screen app | | | | | pending |
 | 5 | iPadOS 16.4 or newer | Home Screen app | | | | | pending |

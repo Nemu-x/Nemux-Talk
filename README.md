@@ -17,9 +17,10 @@ Nemux Talk is a different client for the Talk app that already runs on your serv
 
 - Chats: replies, edits, reactions, mentions, threads, pinned messages, forwarding, search, typing and read status, voice messages
 - Files from the device or from Nextcloud, with previews and upload progress
-- Audio and video calls and screen sharing, peer to peer or through the High Performance Backend
+- Audio and video calls and screen sharing, peer to peer or through the High Performance Backend, with ringtones and a page for incoming calls
 - Notifications for messages and calls while the app is closed, encrypted for your browser and sent by your own server
 - Installs on phones and desktops; light, dark and AMOLED themes; English and Russian
+- Own name, icon, colours and texts, switches for features, and a page with the state of the server for administrators. All of it is free
 - No telemetry, no extra service, no account anywhere else
 
 ## Requirements
@@ -37,7 +38,7 @@ php occ app:enable nemux_talk
 
 Open **Nemux Talk** in the app menu and install it from the menu of your browser. On iPhone and iPad: Share, then "Add to Home Screen".
 
-[Installation, updates and rollback](docs/installation.md) · [Notifications for administrators](docs/admin/notifications.md) · [Reverse proxy and container](docs/deployment.md)
+[Installation, updates and rollback](docs/installation.md) · [Notifications](docs/admin/notifications.md), [branding](docs/admin/branding.md) and [diagnostics](docs/admin/diagnostics.md) for administrators · [Reverse proxy and container](docs/deployment.md)
 
 ## It stays in its own corner
 
@@ -46,6 +47,10 @@ The service worker is limited to the path of Nemux Talk. The app does not change
 ## Documentation
 
 [Architecture](docs/architecture.md) · [Web Push](docs/architecture/webpush.md) · [Security model](docs/security-model.md) · [Compatibility](docs/compatibility.md) · [Comparison with other projects](docs/competitive-analysis.md) · [Testing](docs/testing.md) · [Roadmap](ROADMAP.md) · [Contributing](CONTRIBUTING.md) · [Security policy](SECURITY.md)
+
+## Use of AI
+
+Most of the code, tests and documentation is written by an AI agent (Claude Code) on behalf of the maintainer, who decides about the direction and the releases. Commits name the agent and the model in an `Assisted-by` line. Automated tests are the only check that every change gets; what people have tried by hand is written down in [Compatibility](docs/compatibility.md), and nothing else is claimed.
 
 ## Licence
 

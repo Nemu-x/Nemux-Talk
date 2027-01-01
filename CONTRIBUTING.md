@@ -29,4 +29,6 @@ npm run build && npm run package:app
 
 Strings go to `apps/web/src/i18n/en.json` and every other language file. To add a language, add a file there and import it in `index.ts`.
 
+Help from AI tools is welcome, under the [policy of Nextcloud](https://github.com/nextcloud/.github/blob/master/AI_POLICY.md): understand what you send, name the tool and the model in an `Assisted-by:` line, and never claim a test that nobody did. Only people sign off.
+
 Commits are small, with a subject line in the imperative. By contributing you agree that your work is published under AGPL-3.0-or-later.

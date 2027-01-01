@@ -24,7 +24,7 @@ flowchart LR
 | Folder | Content |
 | --- | --- |
 | `apps/web` | User interface: views, components, stores, translations, service worker |
-| `apps/nextcloud-app` | The app `nemux_talk`: serves the client, branding, Web Push |
+| `apps/nextcloud-app` | The app `nemux_talk`: serves the client, [branding](admin/branding.md), [diagnostics](admin/diagnostics.md), Web Push |
 | `packages/auth` | Configuration, CSRF token, addresses for login and logout |
 | `packages/talk-api` | The only place that knows endpoints. Checks what comes back, repeats reads, follows `Retry-After` |
 | `packages/signaling` | One interface for both kinds of signaling |
@@ -51,7 +51,7 @@ Nothing of this is stored on the device, except unsent text and settings.
 
 ## Calls
 
-`signaling` offers joining, offers, answers and candidates. Behind it is either the High Performance Backend with one upstream and one connection per visible person, or the internal signaling of Talk with a connection to everybody. The engine does not know which one it is. Flags, data channel messages and the order of steps follow the official client, so both can be in the same call.
+`signaling` offers joining, offers, answers and candidates. Behind it is either the High Performance Backend with one upstream and one connection per visible person, or the internal signaling of Talk with a connection to everybody. The engine does not know which one it is. [States and hanging up](architecture/call-lifecycle.md), [the way of the sound](architecture/audio-pipeline.md). Flags, data channel messages and the order of steps follow the official client, so both can be in the same call.
 
 ## Notifications
 
@@ -64,5 +64,6 @@ Nothing of this is stored on the device, except unsent text and settings.
 | Own client instead of a theme for Talk | Changing the page of Talk breaks with every update |
 | Same origin | No stored passwords or tokens, login methods of Nextcloud work, no proxy for foreign servers |
 | Own push subscriptions | The Notifications app keeps one per session. Sharing it would switch off the one of Nextcloud |
+| Tones from Web Audio instead of files | No licences to keep, nothing to load, volume and repetition under control |
 | One service worker, limited to one path | Other apps have their own workers on the same server |
 | Nothing cached but build files | Messages on a lost device are worse than an empty offline page |

@@ -10,7 +10,9 @@ What has been verified, and by what. "CI" means the automated tests in [Testing]
 | Talk | 24.0.11 | CI |
 | Notifications | 7.0.1 | CI, both kinds of push next to each other |
 | PHP | 8.2 to 8.5 | Version of the official container with Apache and `mod_php`, and with Nginx and PHP-FPM: CI. 8.2 and 8.5: syntax |
-| PostgreSQL | 17 | CI. MySQL, MariaDB and SQLite: not tested |
+| PostgreSQL | 17 | CI |
+| MySQL | 8.0 | CI: integration, installation, update from alpha 1, removal. By hand with 8.0.42 |
+| MariaDB, SQLite | | not tested |
 | High Performance Backend | 2.2.1 with Janus | CI |
 | TURN | coturn 4.19.2, UDP | CI. TURN over TLS: not tested |
 | Nextcloud in a folder, without short addresses | `/cloud` | CI |
@@ -21,24 +23,39 @@ What has been verified, and by what. "CI" means the automated tests in [Testing]
 | Browser | Chats and settings | Calls | Push |
 | --- | --- | --- | --- |
 | Chromium | CI | CI, with generated sound and picture | CI with a stand-in for the push service |
-| Firefox | CI | not tested | not tested |
+| Firefox | CI | CI, with generated sound, also together with Chromium | not tested |
 | WebKit, the engine of Safari | CI | not tested | not tested |
-| Android | CI in the size of a phone, on a desktop engine | not tested | by hand, background notifications |
+| Android | CI in the size of a phone, on a desktop engine | by hand with alpha 1 in Firefox: calls are set up, [the other side was not heard](architecture/audio-pipeline.md) | by hand in Firefox: messages and calls, also with the app closed |
 | iPhone | CI in the size of a phone, on a desktop engine | not tested | not tested |
 
-**On physical devices**, only background notifications on Android have been tested, by hand. They arrive. [This list](testing/webpush-device-matrix.md) says what is still to check.
+**On physical devices** nobody has tried alpha 2 yet. What to do is in the [checklist](testing/manual-alpha2-checklist.md) and the [device matrix](testing/webpush-device-matrix.md).
+
+## Tested by hand with alpha 1
+
+On a real server, limited to a group of two people: Nextcloud 34.0.7, Talk 24.0.11, Notifications 7.0.1, PHP 8.5.14, MySQL 8.0.42, LDAP, the official Docker image with Apache, an existing High Performance Backend and TURN server. One desktop browser, and Firefox on Android as installed app.
+
+| Worked | Did not work | State in alpha 2 |
+| --- | --- | --- |
+| Installation on MySQL, login with LDAP, existing conversations | | |
+| Notifications in the background and with the app closed, also for calls | | |
+| Calls are set up | The desktop microphone reacted, but the phone heard nothing | Several causes fixed, [not confirmed on that server](architecture/audio-pipeline.md) |
+| | "This does not exist, or you have no access to it" while calling | [Fixed](architecture/call-lifecycle.md), test in CI |
+| | After the phone hung up, the desktop kept waiting | [Fixed](architecture/call-lifecycle.md), test in CI |
+| | No ringtone, only a small banner, no way back to Nextcloud | Added |
+
+iOS was not tested.
 
 ## Other clients in the same call
 
 | Client | Chat | Call |
 | --- | --- | --- |
 | Nemux Talk | CI | CI |
-| Talk in the browser | CI, through the same API | CI, Chromium on both sides |
+| Talk in the browser | CI, through the same API | CI, sound in both directions, Chromium on both sides |
 | Talk for Android, iOS and desktop | not tested | not tested |
 
 ## Login
 
-Local accounts: CI. LDAP: tested by hand with Nextcloud 34 and Talk 24. SAML, OpenID Connect and two-factor login use the login page of Nextcloud, which Nemux Talk does not touch. They have not been tested.
+Local accounts: CI. LDAP: tested by hand with alpha 1. SAML, OpenID Connect and two-factor login use the login page of Nextcloud, which Nemux Talk does not touch. They have not been tested.
 
 ## Limits of browsers and systems
 
@@ -62,4 +79,4 @@ Only interfaces that the official clients use as well, from the source of the ve
 | `user_status` | status |
 | `nemux_talk` | push subscriptions |
 
-Features are switched on by the capabilities that the server announces. In PHP the app uses the public `OCP` interfaces. There is one exception: the number of the current session is read from Nextcloud's internal token provider, so that a revoked session loses its notifications. Without it the app still works, and the subscription ends with the next failed delivery or after 60 days.
+Features are switched on by the capabilities that the server announces. In PHP the app uses only the public `OCP` interfaces. PHPStan knows nothing else in CI, so a private one would be an error there. The events of Talk are used by name.

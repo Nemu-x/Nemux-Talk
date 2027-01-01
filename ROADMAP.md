@@ -7,24 +7,36 @@ Status words: **done** means used with a real server, visible in the app and cov
 | Session, login through Nextcloud, sign-out | done | SAML, OIDC and two-factor login use the same pages of Nextcloud but have not been tried |
 | Conversations and messages | partial | polls, scheduled messages and breakout rooms are only in the official clients |
 | Files, pictures, voice messages | partial | no editing of pictures before sending |
-| Calls, peer to peer and through the High Performance Backend | partial | recording, virtual background, phone dial-in and end-to-end encrypted calls are missing |
-| Web Push | partial | background notifications on Android work, the other [devices and steps](docs/testing/webpush-device-matrix.md) are pending |
+| Calls, peer to peer and through the High Performance Backend | partial | sound between a desktop and a phone has to be confirmed on real devices; recording, virtual background, phone dial-in and end-to-end encrypted calls are missing |
+| Web Push | partial | messages and calls arrived in Firefox on Android with alpha 1, the other [devices and steps](docs/testing/webpush-device-matrix.md) are pending |
 | Installation as app | pending | needs the same devices |
 | English and Russian | done | more languages, right-to-left layout has not been checked |
 | App Store | pending | certificate and decision of the owner, see [Releasing](docs/releasing.md) |
 
-## Alpha 2: ready for the App Store
+## Alpha 2
+
+Done: calls end with the other person, states of a call, sounds, page for incoming calls, settings and diagnostics, administration page, switches, [branding](docs/admin/branding.md) with import and export, MySQL in CI, update from alpha 1 in CI.
+
+Open: confirmation on real devices, see the [checklist](docs/testing/manual-alpha2-checklist.md), and the [review by a person](docs/testing/review-alpha2.md).
+
+### App Store
 
 Getting the certificate and publishing the app are two separate steps. Nothing is published before this list is done and the owner has agreed.
 
-- [ ] Remove the internal Nextcloud interface from `PushController.php` (`OC\Authentication\Token\IProvider`) and find a supported public one
-- [ ] Keep push subscriptions bound to the session they were made in
-- [ ] Keep the end of notifications after signing out and after revoking a session, with the existing tests
-- [ ] No SQL on the tables that Nextcloud uses for sign-in as a replacement
-- [ ] Check the whole project for private interfaces
-- [ ] Let CI fail when a private interface is used
+- [x] Replace the internal interface in `PushController.php` by the public `OCP\Authentication\Token\IProvider`
+- [x] Push subscriptions stay bound to the session, and end after signing out and after revoking it, with the same tests as before
+- [x] No SQL on the tables that Nextcloud uses for sign-in
+- [x] No other private interface in the project; PHPStan and `check-repository.mjs` fail if one appears
 - [ ] Go through the [rules of the App Store](https://docs.nextcloud.com/server/stable/developer_manual/app_publishing_maintenance/publishing.html) point by point before publishing
-- [ ] Weaken no security check to pass the review
+
+## Alpha 3
+
+Planned for alpha 2, but not built, because calls and notifications came first:
+
+- Own ringtones as files, with limits for size and length
+- Several branding profiles, pictures behind conversations, own fonts
+- A choice of the microphone and loudspeaker inside of the call (today: in the settings, also during a call)
+- Results of alpha 2 on real devices
 
 ## Before 1.0.0
 

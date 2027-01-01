@@ -28,7 +28,8 @@ Everything is in `apps/nextcloud-app/lib/Push`.
 | `Event` | Reference to a notification: ids and types, never text. |
 | `Delivery` | Collects events during a request, sends after it. Applies "do not disturb" and the settings of the device. |
 | `Sender` | Up to 20 requests at once, 5 seconds each, no redirects. Leaves a host alone for a minute after three failed connections. |
-| `Store` | The three tables. |
+| `Store` | The three tables for subscriptions, queue and calls. |
+| `Stats` | Numbers for the administrator: one row a day, without people or devices. |
 | `DeliverJob` | Repeats failed deliveries, removes what has expired. |
 | `Vapid`, `Crypto` | Key of the server, encryption (RFC 8291), signature (RFC 8292). |
 | `PushConfig` | Settings, and the list of allowed push services. |
@@ -54,6 +55,7 @@ After a failure the delivery waits 1, 5, 15 and 60 minutes, or as long as `Retry
 | `nemux_push_subs` | address and public keys of the browser, hash of the device cookie, session id, settings | sign-out, revoked session, new password, deleted account, 404/410, 60 days without a visit |
 | `nemux_push_queue` | reference to a notification, attempts, time | delivered, expired |
 | `nemux_push_calls` | who is being called in which conversation | answered, ended, 12 hours |
+| `nemux_push_stats` | pushes accepted, repeated, refused and ended per day, last times | 30 days |
 
 ## Registration
 
@@ -94,6 +96,8 @@ JSON with `v: 1` and a type `t`.
 | `test` | `id` |
 | `message`, `mention`, `reply`, `reaction`, `reminder`, `call`, `missed`, `invitation`, `other` | `id`, `room`, `at`, `exp`, and `title`, `body` unless previews are off |
 | `close` | `room` |
+
+A notification of a call opens the conversation with `?call=1`. The page then asks the server whether the call still exists, before it rings.
 
 The worker builds addresses from the checked conversation token only. A pushed address would be ignored.
 

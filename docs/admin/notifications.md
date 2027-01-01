@@ -56,9 +56,17 @@ The Notifications app keeps its list, its settings, its mobile pushes and its ow
 
 Apps that turn the whole Nextcloud into a PWA can remove the service workers of all other apps, or answer requests for manifests and workers themselves. At commit `b2debcf`, [pwa_suite](https://github.com/manuelbernalcarvajal/pwa_suite) does both. Nemux Talk avoids the names that it intercepts. Still, opening a page of Nextcloud with such an app removes the worker of Nemux Talk in that browser, and with it the notifications, until Nemux Talk is opened again. Do not use both together.
 
+## Sound of calls
+
+A notification of a call asks for sound and vibration, stays on the screen, has high urgency and lives for 45 seconds. What the system makes of it is its own decision: Android plays the sound of notifications **once**, and the channel of the browser can be set to silent in the settings of the system. A web app cannot ring without an end while it is closed, and it cannot answer on the lock screen.
+
+With the app open there is a real ringtone. People choose it in Settings → Sounds.
+
+A tap on the notification asks the server first. If the call is still there, the page for answering opens. If not, there is a hint that it is over, and nothing rings.
+
 ## When nothing arrives
 
-Settings → Notifications in Nemux Talk shows each step on that device.
+Administration settings → Nemux Talk shows [numbers, times and the state of the queue](diagnostics.md). Settings → Notifications in Nemux Talk shows each step on that device.
 
 | Open step | Look at |
 | --- | --- |

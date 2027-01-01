@@ -21,7 +21,7 @@ chown -R www-data: /path/to/nextcloud/custom_apps/nemux_talk
 sudo -u www-data php /path/to/nextcloud/occ app:enable nemux_talk
 ```
 
-To offer it to some groups only, add `--groups testers` to the last command. The name, colour and logo are in the administration settings under "Nemux Talk".
+To offer it to some groups only, add `--groups testers` to the last command. Members of the group are also notified about messages of people outside of it. [Name, colours and logo](admin/branding.md) and the [state of the server](admin/diagnostics.md) are in the administration settings under "Nemux Talk".
 
 ## Update
 
@@ -37,6 +37,10 @@ sudo -u www-data php ../occ upgrade
 
 Open windows show "An update is ready" and change when the person agrees. Notifications keep working.
 
+### From alpha 1 to alpha 2
+
+Nothing to do besides the steps above. The update adds one table for the [numbers of the delivery](admin/diagnostics.md), `oc_nemux_push_stats`, and changes no other. Subscriptions, server key, name, colour and icon stay. The uploaded logo of alpha 1 becomes the app icon; a separate logo for the inside of the app is optional.
+
 `occ upgrade` also runs the updates of other apps that wait for it.
 
 ## Rollback
@@ -50,7 +54,9 @@ chown -R www-data: custom_apps/nemux_talk
 sudo -u www-data php occ app:enable nemux_talk
 ```
 
-This deletes the push subscriptions. Every device registers again when Nemux Talk is opened there. Conversations and files are not affected, they belong to Talk.
+This deletes the push subscriptions. Every device registers again when Nemux Talk is opened there. The branding stays; alpha 1 ignores the fields that it does not know. Conversations and files are not affected, they belong to Talk.
+
+To keep the subscriptions as well, restore the tables `oc_nemux_push_subs`, `oc_nemux_push_queue`, `oc_nemux_push_calls`, the rows of `nemux_talk` in `oc_appconfig`, and the old folder from the backup instead of removing the app.
 
 ## Remove
 
