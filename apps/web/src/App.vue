@@ -89,7 +89,7 @@ function update() {
     <AppNav />
     <main><RouterView /></main>
     <CallScreen v-if="call.active" />
-    <PushOffer v-if="push.offer && route.name !== 'chat' && !call.active" />
+    <PushOffer v-if="push.offer && route.name !== 'chat' && route.name !== 'settings' && !call.active" />
     <IncomingCall v-if="call.incoming" :room="call.incoming" />
   </div>
   <div v-else class="splash">

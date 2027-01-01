@@ -126,6 +126,9 @@ const createGroup = () =>
   flex-wrap: wrap;
   margin-bottom: 14px;
 }
+.head h1 {
+  min-width: max-content;
+}
 .group {
   display: grid;
   gap: 10px;

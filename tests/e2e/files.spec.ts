@@ -25,4 +25,13 @@ test('sends a picture that the other person can see', async ({ page }) => {
         .find((item) => item.name === name)
     })
     .toMatchObject({ type: 'file', mimetype: 'image/png' })
+
+  // The picture arrives after the messages and must not push the newest one out of sight.
+  const last = `After the picture ${Date.now()}`
+  await bob.send(token, last)
+  await page.reload()
+  await expect
+    .poll(() => page.getByAltText(name).evaluate((image: HTMLImageElement) => image.naturalWidth))
+    .toBeGreaterThan(0)
+  await expect(page.getByTestId('message').filter({ hasText: last })).toBeInViewport({ ratio: 1 })
 })

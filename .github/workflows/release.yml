@@ -46,6 +46,7 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm run build
       - run: npm run package:app
+      - run: mkdir release
       - name: Sign the app
         if: vars.SIGN_RELEASES == 'true'
         run: scripts/sign-app.sh
@@ -61,7 +62,6 @@ jobs:
           upload-release-assets: false
       - name: Collect the files
         run: |
-          mkdir -p release
           cp build/nemux_talk.tar.gz release/
           tar --sort=name --owner=0 --group=0 --numeric-owner -czf release/nemux-talk-web.tar.gz -C dist/web .
           cd release && sha256sum * > SHA256SUMS && cat SHA256SUMS

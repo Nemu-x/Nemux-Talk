@@ -33,6 +33,7 @@ async function attempt(action: () => Promise<unknown>) {
 }
 
 // --- account
+const server = location.host + session.url('')
 const status = ref('')
 const STATUS = '/apps/user_status/api/v1/user_status'
 const setStatus = (statusType: string) =>
@@ -203,13 +204,17 @@ const isOn = (event: Event) => (event.target as HTMLInputElement).checked
         <AvatarImage :user-id="user.id" :name="user.displayName" :size="60" />
         <div>
           <strong>{{ user.displayName }}</strong>
-          <p class="muted small">{{ t('settings.server') }}: {{ session.url('') || '/' }}</p>
+          <p class="muted small">{{ t('settings.server') }}: {{ server }}</p>
         </div>
       </div>
       <label v-if="status" class="option"
         ><span>{{ t('settings.status') }}</span>
         <select class="field" :value="status" @change="setStatus(($event.target as HTMLSelectElement).value)">
-          <option v-for="name in ['online', 'away', 'dnd', 'invisible']" :key="name" :value="name">
+          <!-- Nextcloud reports it, but nobody can choose it. -->
+          <option v-if="status === 'offline'" value="offline" disabled>
+            {{ t('settings.status.offline') }}
+          </option>
+          <option v-for="name in ['online', 'away', 'busy', 'dnd', 'invisible']" :key="name" :value="name">
             {{ t(`settings.status.${name}`) }}
           </option>
         </select>

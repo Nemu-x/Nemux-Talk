@@ -32,7 +32,11 @@ function systemConfig(): unknown {
 export async function snapshot(): Promise<Record<string, unknown>> {
   const routes: Record<string, string> = {}
   for (const route of ROUTES) {
-    const response = await fetch(ORIGIN + route, { redirect: 'manual' })
+    const response = await fetch(ORIGIN + route, {
+      redirect: 'manual',
+      // Apache may end an idle connection in the moment it is used again.
+      headers: { connection: 'close' },
+    })
     const type = response.headers.get('content-type') ?? ''
     // Pages hold random values; scripts and manifests have to be equal in every byte.
     const body = type.includes('html') ? 'page' : hash(Buffer.from(await response.arrayBuffer()))

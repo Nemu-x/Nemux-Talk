@@ -8,7 +8,7 @@ import {
   RoomType,
   type ThreadInfo,
 } from '@nemux/shared'
-import { computed, nextTick, onBeforeUnmount, ref, shallowRef, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AvatarImage from '../components/AvatarImage.vue'
 import ChatComposer from '../components/ChatComposer.vue'
@@ -141,11 +141,22 @@ async function loadPinned() {
 function scrollToEnd() {
   if (scroller.value) scroller.value.scrollTop = scroller.value.scrollHeight
 }
+/** Pictures get their height when they arrive, and the keyboard of a phone takes some away. */
+function keepEnd() {
+  if (atBottom.value && chat.atLatest) scrollToEnd()
+}
+const resized = new ResizeObserver(keepEnd)
+onMounted(() => scroller.value && resized.observe(scroller.value))
+onBeforeUnmount(() => resized.disconnect())
+let lastTop = 0
 async function onScroll() {
   const element = scroller.value
   if (!element) return
   menu.value = null
-  atBottom.value = element.scrollHeight - element.scrollTop - element.clientHeight < 80
+  // Content that grows also moves the end away. Only scrolling up means leaving it.
+  if (element.scrollHeight - element.scrollTop - element.clientHeight < 80) atBottom.value = true
+  else if (element.scrollTop < lastTop) atBottom.value = false
+  lastTop = element.scrollTop
   if (element.scrollTop < 300) await older()
 }
 async function older() {
@@ -382,7 +393,14 @@ function onDrop(event: DragEvent) {
       </button>
       <p v-if="chat.offline" class="offline small" role="status">{{ t('error.network') }}</p>
 
-      <div ref="scroller" class="scroller" tabindex="-1" @scroll.passive="onScroll">
+      <div
+        ref="scroller"
+        class="scroller"
+        tabindex="-1"
+        @scroll.passive="onScroll"
+        @load.capture="keepEnd"
+        @loadedmetadata.capture="keepEnd"
+      >
         <p v-if="chat.error" class="hint" role="alert">
           {{ errorText(chat.error) }}
           <button class="btn" @click="chat.open(String(route.params.token), chat.threadId)">

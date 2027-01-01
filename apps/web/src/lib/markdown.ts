@@ -94,7 +94,9 @@ export function previewText(message: Source): string {
   const text = parser
     .parse(message.message, {})
     .flatMap((token) => token.children ?? [token])
-    .map((token) => (token.type.endsWith('break') ? ' ' : token.nesting === 0 ? token.content : token.block ? ' ' : ''))
+    .map((token) =>
+      token.type.endsWith('break') ? ' ' : token.nesting === 0 ? token.content : token.block ? ' ' : '',
+    )
   return plainText({ ...message, message: text.join('') })
 }
 

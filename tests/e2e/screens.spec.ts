@@ -46,6 +46,9 @@ test('takes pictures of the interface', async ({ page }) => {
         await expect(page.locator('main')).toBeVisible()
         await page.waitForLoadState('load')
         await page.waitForTimeout(1200)
+        if (name === 'chat') {
+          await expect(page.getByTestId('message').filter({ hasText: 'Saturday' })).toBeInViewport()
+        }
         await page.screenshot({ path: `${shots}/${size}-${theme}-${name}.png` })
       }
     }
