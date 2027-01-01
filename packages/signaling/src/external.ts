@@ -61,6 +61,10 @@ export class ExternalSignaling extends Emitter<SignalingEvents> implements Signa
 
   async joinRoom(token: string, nextcloudSessionId: string): Promise<void> {
     this.joinWaiter?.reject(new Error('Superseded by another join'))
+    // The server ignores a second join of the same room, and would go on with the old session
+    // of Talk. Talk then reports nothing about the new one, so nobody would see this person.
+    if (this.connected && this.room?.token === token && this.room.nextcloudSessionId !== nextcloudSessionId)
+      this.transmit({ type: 'room', room: { roomid: '' } })
     this.room = { token, nextcloudSessionId }
     this.sessions.clear()
     await new Promise<void>((resolve, reject) => {
@@ -235,7 +239,8 @@ export class ExternalSignaling extends Emitter<SignalingEvents> implements Signa
     const { token, nextcloudSessionId } = this.room
     this.transmit({ type: 'room', room: { roomid: token, sessionid: nextcloudSessionId } }, (reply) => {
       if (this.room?.token !== token) return
-      if (reply.type === 'error') {
+      const { code } = (reply.error as { code?: string } | undefined) ?? {}
+      if (reply.type === 'error' && code !== 'already_joined') {
         this.joinWaiter?.reject(new Error('Signaling server refused the conversation'))
         this.emit('sessionLost', 'removed')
       } else {

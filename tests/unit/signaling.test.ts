@@ -75,6 +75,29 @@ it('says hello with the newest version that both sides know, then joins the room
   await joined
 })
 
+it('leaves the room before it joins again with a new session of Talk', async () => {
+  const { signaling, socket } = open()
+  greet(socket, 's1')
+  const lost = vi.fn()
+  signaling.on('sessionLost', lost)
+  const answer = (message: object) => socket.receive({ id: socket.last().id, ...message })
+  const first = signaling.joinRoom('abcd', 'old')
+  answer({ type: 'room', room: { roomid: 'abcd' } })
+  await first
+  const second = signaling.joinRoom('abcd', 'new')
+  expect(socket.sent.slice(-2).map((message) => message.room)).toEqual([
+    { roomid: '' },
+    { roomid: 'abcd', sessionid: 'new' },
+  ])
+  answer({ type: 'error', error: { code: 'already_joined' } })
+  await second
+  expect(lost).not.toHaveBeenCalled()
+  const third = signaling.joinRoom('efgh', 'x')
+  answer({ type: 'error', error: { code: 'no_such_room' } })
+  await expect(third).rejects.toThrow()
+  expect(lost).toHaveBeenCalledWith('removed')
+})
+
 it('says hello before the server gives up when there is no welcome', () => {
   new ExternalSignaling(api, settings, (url) => new FakeSocket(url) as unknown as WebSocket)
   const socket = FakeSocket.all.at(-1)!

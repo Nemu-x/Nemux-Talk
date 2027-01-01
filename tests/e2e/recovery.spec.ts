@@ -15,6 +15,9 @@ test.beforeAll(async () => {
   alice = await Client.login('alice')
 })
 test.beforeEach(endCalls)
+test.afterEach(async ({ browser }) => {
+  await Promise.all(browser.contexts().map((context) => context.close()))
+})
 test.setTimeout(240_000)
 
 async function open(browser: Browser, user: string, path: string): Promise<Page> {

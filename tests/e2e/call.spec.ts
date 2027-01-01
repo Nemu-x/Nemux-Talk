@@ -16,6 +16,10 @@ const RELAY = process.env.NEMUX_RELAY_ONLY === '1'
 
 let alice: Client
 test.beforeEach(endCalls)
+// A page that a failed test leaves behind would stay in the call.
+test.afterEach(async ({ browser }) => {
+  await Promise.all(browser.contexts().map((context) => context.close()))
+})
 
 /** For people to look at, on a desktop and in the size of a phone. */
 async function picture(page: Page, name: string): Promise<void> {
@@ -146,6 +150,7 @@ test('mutes, unmutes and changes the microphone', async ({ browser }) => {
   await caller.getByTestId('call-minimize').click()
   await caller.getByTestId('nav-settings').click()
   const microphone = caller.getByTestId('microphone')
+  await expect.poll(() => microphone.locator('option').count()).toBeGreaterThan(1)
   await microphone.selectOption({ index: (await microphone.locator('option').count()) - 1 })
   await expectSound(callee)
   await caller.close()
