@@ -1,0 +1,17 @@
+{
+  "translations": {
+    "Name of the app": "Название приложения",
+    "Organisation": "Организация",
+    "Accent colour": "Акцентный цвет",
+    "Support address (https)": "Адрес поддержки (https)",
+    "Privacy policy address (https)": "Адрес политики конфиденциальности (https)",
+    "Saved": "Сохранено",
+    "This value is not valid:": "Недопустимое значение:",
+    "Installed apps take over a new name or icon when the browser checks for it, which can take days.": "Установленные приложения получат новое имя или значок, когда браузер их проверит; это может занять несколько дней.",
+    "Save": "Сохранить",
+    "Logo": "Логотип",
+    "A square PNG of at least 64 pixels and at most 2 MB.": "Квадратный PNG не меньше 64 пикселей и не больше 2 МБ.",
+    "Use the default logo": "Вернуть стандартный логотип"
+  },
+  "pluralForm": "nplurals=4; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : n%10==0 || (n%10>=5 && n%10<=9) || (n%100>=11 && n%100<=14)? 2 : 3);"
+}

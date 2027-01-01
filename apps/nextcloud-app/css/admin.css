@@ -1,0 +1,16 @@
+#nemux-talk-admin form {
+  display: grid;
+  gap: 12px;
+  max-width: 560px;
+}
+#nemux-talk-admin label {
+  display: grid;
+  gap: 4px;
+}
+#nemux-talk-admin input[type='text'],
+#nemux-talk-admin input[type='url'] {
+  width: 100%;
+}
+#nemux-talk-admin button {
+  justify-self: start;
+}
