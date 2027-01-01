@@ -58,9 +58,13 @@ export const media = (page: Page): Promise<Media> =>
 /** Media flows when the counters keep growing, not when a connection claims to exist. */
 export async function expectMedia(page: Page, kinds: ('audio' | 'video')[]): Promise<void> {
   for (const kind of kinds) {
-    await expect.poll(async () => (await media(page))[kind], { timeout: 45_000, message: kind }).toBeGreaterThan(5)
+    await expect
+      .poll(async () => (await media(page))[kind], { timeout: 45_000, message: kind })
+      .toBeGreaterThan(5)
     const before = (await media(page))[kind]
-    await expect.poll(async () => (await media(page))[kind], { message: `more ${kind}` }).toBeGreaterThan(before + 10)
+    await expect
+      .poll(async () => (await media(page))[kind], { message: `more ${kind}` })
+      .toBeGreaterThan(before + 10)
   }
 }
 
@@ -76,7 +80,8 @@ export async function connectPush(page: Page, receiver: PushReceiver): Promise<D
   const cdp = await context.newCDPSession(page)
   let registrationId = ''
   cdp.on('ServiceWorker.workerRegistrationUpdated', ({ registrations }) => {
-    for (const item of registrations) if (item.scopeURL === SCOPE && !item.isDeleted) registrationId = item.registrationId
+    for (const item of registrations)
+      if (item.scopeURL === SCOPE && !item.isDeleted) registrationId = item.registrationId
   })
   await cdp.send('ServiceWorker.enable')
 
@@ -84,7 +89,11 @@ export async function connectPush(page: Page, receiver: PushReceiver): Promise<D
     const device = receiver.device()
     device.onPush = ({ payload }) =>
       void cdp
-        .send('ServiceWorker.deliverPushMessage', { origin: ORIGIN, registrationId, data: JSON.stringify(payload) })
+        .send('ServiceWorker.deliverPushMessage', {
+          origin: ORIGIN,
+          registrationId,
+          data: JSON.stringify(payload),
+        })
         .catch(() => undefined)
     devices.push(device)
     return { endpoint: device.endpoint, ...device.keys }

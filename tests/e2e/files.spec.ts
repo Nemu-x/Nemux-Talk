@@ -13,12 +13,16 @@ test('sends a picture that the other person can see', async ({ page }) => {
     mimeType: 'image/png',
     buffer: readFileSync('apps/web/public/icons/icon-192.png'),
   })
-  await expect(page.getByTestId('message').filter({ hasText: name }).or(page.getByAltText(name)).first()).toBeVisible()
+  await expect(
+    page.getByTestId('message').filter({ hasText: name }).or(page.getByAltText(name)).first(),
+  ).toBeVisible()
 
   await expect
     .poll(async () => {
       const { messages } = await bob.api.history(token, { limit: 5, includeLast: true })
-      return messages.flatMap((item) => Object.values(item.messageParameters)).find((item) => item.name === name)
+      return messages
+        .flatMap((item) => Object.values(item.messageParameters))
+        .find((item) => item.name === name)
     })
     .toMatchObject({ type: 'file', mimetype: 'image/png' })
 })

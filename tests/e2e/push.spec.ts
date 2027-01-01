@@ -68,7 +68,9 @@ test('does not claim to work when the push service is out of reach', async ({ pa
 })
 
 test('says that notifications are blocked', async ({ page, context }) => {
-  await context.addInitScript(() => Object.defineProperty(Notification, 'permission', { get: () => 'denied' }))
+  await context.addInitScript(() =>
+    Object.defineProperty(Notification, 'permission', { get: () => 'denied' }),
+  )
   await signIn(page, 'bob', 'app/settings')
   await expect(state(page)).toHaveAttribute('data-state', 'denied')
   await expect(page.getByTestId('push-enable')).toBeDisabled()
@@ -78,9 +80,15 @@ test('shows a message, and a click opens the conversation in the same window', a
   await enabled(page)
   await elsewhere(page)
   await alice.send(token, 'Lunch?')
-  await expect.poll(() => notifications(page)).toEqual([
-    expect.objectContaining({ body: 'Lunch?', tag: `chat:${token}`, title: expect.stringContaining('Alice') }),
-  ])
+  await expect
+    .poll(() => notifications(page))
+    .toEqual([
+      expect.objectContaining({
+        body: 'Lunch?',
+        tag: `chat:${token}`,
+        title: expect.stringContaining('Alice'),
+      }),
+    ])
 
   const worker = context.serviceWorkers().find((item) => item.url() === `${SCOPE}worker.js`)!
   await worker.evaluate(async () => {
@@ -135,10 +143,14 @@ test('renews the subscription without a page, but only for the same person', asy
       async ([endpoint, p256dh, auth]) => {
         const scope = self as unknown as ServiceWorkerGlobalScope
         const bytes = (text: string) =>
-          Uint8Array.from(atob(text.replace(/-/g, '+').replace(/_/g, '/')), (char) => char.charCodeAt(0)).buffer
+          Uint8Array.from(atob(text.replace(/-/g, '+').replace(/_/g, '/')), (char) => char.charCodeAt(0))
+            .buffer
         PushManager.prototype.getSubscription = async () => null
         PushManager.prototype.subscribe = async () =>
-          ({ endpoint, getKey: (name: string) => bytes(name === 'auth' ? auth! : p256dh!) }) as unknown as PushSubscription
+          ({
+            endpoint,
+            getKey: (name: string) => bytes(name === 'auth' ? auth! : p256dh!),
+          }) as unknown as PushSubscription
         const event = new ExtendableEvent('pushsubscriptionchange')
         let done: Promise<unknown> = Promise.resolve()
         Object.defineProperty(event, 'waitUntil', { value: (promise: Promise<unknown>) => (done = promise) })
@@ -233,7 +245,10 @@ test.describe('isolation', () => {
     expect(await workers(page), 'after turning on').toEqual(expected)
 
     await page.goto('/index.php/settings/user')
-    expect(await page.evaluate(() => navigator.serviceWorker.controller?.scriptURL ?? null), 'not controlled').toBeNull()
+    expect(
+      await page.evaluate(() => navigator.serviceWorker.controller?.scriptURL ?? null),
+      'not controlled',
+    ).toBeNull()
     const manifest = await page.locator('link[rel=manifest]').getAttribute('href')
     expect(manifest ?? '').not.toContain('nemux')
 
@@ -266,7 +281,8 @@ test.describe('isolation', () => {
       }
       return urls
     })
-    for (const path of cached.filter((item) => item.includes('nemux_talk'))) expect(path).toMatch(/\/assets\/[^/]+$/)
+    for (const path of cached.filter((item) => item.includes('nemux_talk')))
+      expect(path).toMatch(/\/assets\/[^/]+$/)
     expect(cached.filter((item) => /ocs|remote\.php|avatar|preview/.test(item))).toEqual([])
     await context.setOffline(true)
     await page.goto(`${APP}app/chats`)

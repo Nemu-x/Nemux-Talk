@@ -25,7 +25,13 @@ jobs:
           - { name: android, browsers: chromium, run: --project=android }
           - { name: calls, browsers: chromium, run: --project=chromium call }
           - { name: calls with HPB, browsers: chromium, run: --project=chromium call, services: hpb }
-          - { name: calls through TURN, browsers: chromium, run: --project=chromium call, services: turn, relay: '1' }
+          - {
+              name: calls through TURN,
+              browsers: chromium,
+              run: --project=chromium call,
+              services: turn,
+              relay: '1',
+            }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

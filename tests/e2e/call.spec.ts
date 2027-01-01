@@ -22,11 +22,15 @@ const close = (...pages: Page[]) => Promise.all(pages.map((page) => page.context
 
 test('connects two people with sound and picture', async ({ browser }) => {
   const { token } = await alice.api.createOneToOne('bob')
-  const [caller, callee] = [await open(browser, 'alice', `app/chat/${token}`), await open(browser, 'bob', 'app/chats')]
+  const [caller, callee] = [
+    await open(browser, 'alice', `app/chat/${token}`),
+    await open(browser, 'bob', 'app/chats'),
+  ]
   await caller.getByTestId('call-video').click()
   await expect(callee.getByTestId('incoming-call')).toBeVisible({ timeout: 45_000 })
   await callee.getByTestId('accept-call').click()
-  for (const page of [caller, callee]) await expect(status(page)).toHaveAttribute('data-status', 'connected', { timeout: 45_000 })
+  for (const page of [caller, callee])
+    await expect(status(page)).toHaveAttribute('data-status', 'connected', { timeout: 45_000 })
   // Accepting does not turn on the camera.
   await expectMedia(caller, ['audio'])
   await expectMedia(callee, ['audio', 'video'])
@@ -37,7 +41,9 @@ test('connects two people with sound and picture', async ({ browser }) => {
 
   await callee.getByTestId('leave-call').click()
   await expect(callee.getByTestId('call')).toHaveCount(0)
-  await expect(caller.getByTestId('tile').filter({ hasText: 'Bob Example' })).toHaveCount(0, { timeout: 30_000 })
+  await expect(caller.getByTestId('tile').filter({ hasText: 'Bob Example' })).toHaveCount(0, {
+    timeout: 30_000,
+  })
   await caller.getByTestId('leave-call').click()
   await expect(caller.getByTestId('call')).toHaveCount(0)
   await close(caller, callee)
@@ -46,7 +52,10 @@ test('connects two people with sound and picture', async ({ browser }) => {
 test('connects a group, also somebody who comes later', async ({ browser }) => {
   const { token } = await alice.api.createGroup('Group call')
   for (const name of ['bob', 'carol']) await alice.api.addParticipant(token, name, 'users')
-  const pages = [await open(browser, 'alice', `app/chat/${token}`), await open(browser, 'bob', `app/chat/${token}`)]
+  const pages = [
+    await open(browser, 'alice', `app/chat/${token}`),
+    await open(browser, 'bob', `app/chat/${token}`),
+  ]
   for (const page of pages) await page.getByTestId('call-audio').click()
   await expectMedia(pages[0]!, ['audio'])
   const late = await open(browser, 'carol', `app/chat/${token}`)

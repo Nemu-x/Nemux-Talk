@@ -74,7 +74,9 @@ test('fits every screen', async ({ page }) => {
     await page.goto(APP + path)
     await expect(page.locator('main')).toBeVisible()
     await page.waitForTimeout(300)
-    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    )
     expect(overflow, path).toBeLessThanOrEqual(0)
   }
 })
@@ -83,7 +85,9 @@ test('signs out and forgets what it stored', async ({ page }) => {
   await signIn(page, 'alice', 'app/settings')
   await page.getByTestId('logout').click()
   await page.waitForURL(/\/login/)
-  const left = await page.evaluate(() => Object.keys(localStorage).filter((name) => name.startsWith('nemux-talk')))
+  const left = await page.evaluate(() =>
+    Object.keys(localStorage).filter((name) => name.startsWith('nemux-talk')),
+  )
   expect(left).toEqual([])
   await page.goto(`${APP}app/chats`)
   await expect(page.locator('#user')).toBeVisible()
