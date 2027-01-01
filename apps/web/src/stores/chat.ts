@@ -233,12 +233,7 @@ export const useChat = defineStore('chat', () => {
     await services()
       .api.markRead(current.token, last.id)
       .catch(() => undefined)
-    useRooms().patch(current.token, {
-      unreadMessages: 0,
-      unreadMention: false,
-      unreadMentionDirect: false,
-      lastReadMessage: last.id,
-    })
+    useRooms().read(current.token, last.id)
   }
 
   async function deliver(item: OutboxItem): Promise<void> {

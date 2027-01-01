@@ -28,8 +28,7 @@ function goneBack() {
   // The entry of something that was closed in another way. Nobody wants to stop there.
   if (now && !layers.has(now)) history.back()
 }
-// Before the router, which would take the step back for a new page and put the layer on top again.
-addEventListener('popstate', goneBack, { capture: true })
+addEventListener('popstate', goneBack)
 
 /**
  * On a phone "back" closes what lies on top, and only then leaves the page.
@@ -58,8 +57,9 @@ export function closeWithBack(isOpen: () => boolean, close: () => void, follow =
     },
     { immediate: true },
   )
-  const unfollow = router.afterEach(() => {
-    if (!follow || !mine || current() === mine) return
+  const unfollow = router.afterEach((to, from) => {
+    // The router reports a step back from a layer as well, often before it is closed here.
+    if (!follow || !mine || to.fullPath === from.fullPath || current() === mine) return
     layers.delete(mine)
     mine = add(shut)
   })

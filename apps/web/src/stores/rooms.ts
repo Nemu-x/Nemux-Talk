@@ -55,6 +55,20 @@ export const useRooms = defineStore('rooms', () => {
     if (room) upsert({ ...room, ...change })
   }
 
+  /** What was read in this window, and when. */
+  const reads = new Map<string, { at: number; change: Partial<Room> }>()
+  function read(token: string, lastReadMessage: number): void {
+    const change = { unreadMessages: 0, unreadMention: false, unreadMentionDirect: false, lastReadMessage }
+    reads.set(token, { at: Date.now(), change })
+    patch(token, change)
+  }
+  /** An answer to a question from before the reading would show the messages as unread again. */
+  function afterReading(room: Room, asked: number): Room {
+    const known = reads.get(room.token)
+    if (!known || known.at < asked) return room
+    return (room.lastMessage?.id ?? 0) > known.change.lastReadMessage! ? room : { ...room, ...known.change }
+  }
+
   function remove(token: string): void {
     const next = new Map(byToken.value)
     next.delete(token)
@@ -66,11 +80,12 @@ export const useRooms = defineStore('rooms', () => {
     const complete = full || !modifiedSince || started - lastFull > FULL_EVERY_MS
     try {
       const result = await services().api.rooms(complete ? undefined : modifiedSince)
+      const answer = result.rooms.map((room) => afterReading(room, started))
       if (complete) {
-        byToken.value = new Map(result.rooms.map((room) => [room.token, room]))
+        byToken.value = new Map(answer.map((room) => [room.token, room]))
         lastFull = started
-      } else if (result.rooms.length) {
-        upsert(...result.rooms)
+      } else if (answer.length) {
+        upsert(...answer)
       }
       modifiedSince = result.modifiedBefore
       error.value = null
@@ -118,6 +133,6 @@ export const useRooms = defineStore('rooms', () => {
 
   return {
     byToken, sorted, loaded, error, unreadTotal, calls,
-    start, refresh, upsert, patch, remove, findOneToOne,
+    start, refresh, upsert, patch, read, afterReading, remove, findOneToOne,
   } // prettier-ignore
 })

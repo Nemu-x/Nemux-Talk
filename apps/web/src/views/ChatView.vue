@@ -64,6 +64,7 @@ const me = services().user.id
 const { features } = services().config
 
 const scroller = useTemplateRef<HTMLElement>('scroller')
+const content = useTemplateRef<HTMLElement>('content')
 const composer = useTemplateRef<InstanceType<typeof ChatComposer>>('composer')
 const atBottom = ref(true)
 /** While the old place is looked for, only that moves the messages. */
@@ -253,12 +254,14 @@ async function loadPinned() {
 function scrollToEnd() {
   if (scroller.value) scroller.value.scrollTop = scroller.value.scrollHeight
 }
-/** Pictures get their height when they arrive, and the keyboard of a phone takes some away. */
+/** Messages and pictures get their height when they are drawn, and the keyboard of a phone takes some away. */
 function keepEnd() {
   if (atBottom.value && chat.atLatest && !returning) scrollToEnd()
 }
 const resized = new ResizeObserver(keepEnd)
-onMounted(() => scroller.value && resized.observe(scroller.value))
+onMounted(() => {
+  for (const element of [scroller.value, content.value]) if (element) resized.observe(element)
+})
 onBeforeUnmount(() => resized.disconnect())
 const isAtEnd = ({ scrollHeight, scrollTop, clientHeight }: HTMLElement) =>
   scrollHeight - scrollTop - clientHeight < 80
@@ -541,64 +544,68 @@ function onDrop(event: DragEvent) {
         @load.capture="keepEnd"
         @loadedmetadata.capture="keepEnd"
       >
-        <p v-if="chat.error" class="hint" role="alert">
-          {{ errorText(chat.error) }}
-          <button class="btn" @click="chat.open(String(route.params.token), chat.threadId)">
-            {{ t('common.retry') }}
-          </button>
-        </p>
-        <p v-else-if="chat.loading || chat.loadingOlder" class="hint muted">{{ t('common.loading') }}</p>
-        <button v-else-if="chat.hasOlder" class="btn older" @click="older">{{ t('chat.loadOlder') }}</button>
-
-        <div v-for="row in rows" :id="`message-${row.message.id}`" :key="row.message.id" class="entry">
-          <p v-if="row.day" class="day small">
-            <span>{{ formatDay(row.message.timestamp) }}</span>
-          </p>
-          <p v-if="row.unread" class="unread small">{{ t('chat.newMessages') }}</p>
-          <MessageItem
-            :message="row.message"
-            :grouped="row.grouped"
-            :show-author="room ? isGroup(room) : false"
-            :read="row.message.id <= chat.lastCommonRead"
-            :can-react="canReact"
-            :highlighted="highlighted === row.message.id"
-            :in-thread="chat.threadId !== undefined"
-            @menu="(message, anchor) => openMenu(message, anchor, 'menu')"
-            @picker="(message, anchor) => openMenu(message, anchor, 'emoji')"
-            @react="react"
-            @jump="jump"
-            @thread="openThread"
-            @media="media = $event"
-          />
-        </div>
-
-        <div v-for="item in chat.outbox" :key="item.referenceId" class="pending" data-testid="outbox">
-          <div class="text">{{ item.text }}</div>
-          <div class="small muted">
-            {{ formatTime(item.timestamp) }} ·
-            {{
-              t(
-                item.state === 'sending'
-                  ? 'chat.sending'
-                  : item.state === 'failed'
-                    ? 'chat.failed'
-                    : 'chat.unconfirmed',
-              )
-            }}
-            <template v-if="item.state !== 'sending'">
-              <button class="link" @click="chat.deliver(item)">{{ t('common.retry') }}</button>
-              <button class="link" @click="chat.discard(item.referenceId)">{{ t('common.delete') }}</button>
-            </template>
-          </div>
-        </div>
-        <div v-for="item in chat.uploads" :key="item.id" class="pending">
-          <span class="row">
-            <span class="grow ellipsis">{{ t('upload.progress', { name: item.name }) }}</span>
-            <button class="icon-btn" :aria-label="t('common.cancel')" @click="item.abort.abort()">
-              <X :size="16" />
+        <div ref="content">
+          <p v-if="chat.error" class="hint" role="alert">
+            {{ errorText(chat.error) }}
+            <button class="btn" @click="chat.open(String(route.params.token), chat.threadId)">
+              {{ t('common.retry') }}
             </button>
-          </span>
-          <progress :value="item.progress" max="1" />
+          </p>
+          <p v-else-if="chat.loading || chat.loadingOlder" class="hint muted">{{ t('common.loading') }}</p>
+          <button v-else-if="chat.hasOlder" class="btn older" @click="older">
+            {{ t('chat.loadOlder') }}
+          </button>
+
+          <div v-for="row in rows" :id="`message-${row.message.id}`" :key="row.message.id" class="entry">
+            <p v-if="row.day" class="day small">
+              <span>{{ formatDay(row.message.timestamp) }}</span>
+            </p>
+            <p v-if="row.unread" class="unread small">{{ t('chat.newMessages') }}</p>
+            <MessageItem
+              :message="row.message"
+              :grouped="row.grouped"
+              :show-author="room ? isGroup(room) : false"
+              :read="row.message.id <= chat.lastCommonRead"
+              :can-react="canReact"
+              :highlighted="highlighted === row.message.id"
+              :in-thread="chat.threadId !== undefined"
+              @menu="(message, anchor) => openMenu(message, anchor, 'menu')"
+              @picker="(message, anchor) => openMenu(message, anchor, 'emoji')"
+              @react="react"
+              @jump="jump"
+              @thread="openThread"
+              @media="media = $event"
+            />
+          </div>
+
+          <div v-for="item in chat.outbox" :key="item.referenceId" class="pending" data-testid="outbox">
+            <div class="text">{{ item.text }}</div>
+            <div class="small muted">
+              {{ formatTime(item.timestamp) }} ·
+              {{
+                t(
+                  item.state === 'sending'
+                    ? 'chat.sending'
+                    : item.state === 'failed'
+                      ? 'chat.failed'
+                      : 'chat.unconfirmed',
+                )
+              }}
+              <template v-if="item.state !== 'sending'">
+                <button class="link" @click="chat.deliver(item)">{{ t('common.retry') }}</button>
+                <button class="link" @click="chat.discard(item.referenceId)">{{ t('common.delete') }}</button>
+              </template>
+            </div>
+          </div>
+          <div v-for="item in chat.uploads" :key="item.id" class="pending">
+            <span class="row">
+              <span class="grow ellipsis">{{ t('upload.progress', { name: item.name }) }}</span>
+              <button class="icon-btn" :aria-label="t('common.cancel')" @click="item.abort.abort()">
+                <X :size="16" />
+              </button>
+            </span>
+            <progress :value="item.progress" max="1" />
+          </div>
         </div>
       </div>
       <div class="above">

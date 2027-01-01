@@ -162,4 +162,18 @@ describe('the list of conversations', () => {
     expect(store.byToken.size).toBe(4)
     expect(store.unreadTotal).toBe(2)
   })
+
+  it('keeps a conversation read although an older answer arrives late', async () => {
+    const store = useRooms()
+    const unread = (last: number) =>
+      room('abcd1234', { unreadMessages: 3, lastReadMessage: 1, lastMessage: message(last) })
+    store.upsert(unread(4))
+    const asked = Date.now()
+    store.read('abcd1234', 4)
+    expect(store.afterReading(unread(4), asked)).toMatchObject({ unreadMessages: 0, lastReadMessage: 4 })
+    expect(store.afterReading(unread(5), asked), 'a new message').toMatchObject({ unreadMessages: 3 })
+    expect(store.afterReading(unread(4), Date.now() + 1), 'marked as unread later').toMatchObject({
+      unreadMessages: 3,
+    })
+  })
 })

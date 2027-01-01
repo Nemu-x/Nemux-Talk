@@ -73,8 +73,9 @@ export const useRealtime = defineStore('realtime', () => {
     joined.value = ''
     typing.value = new Map()
     const instance = await connection()
+    const asked = Date.now()
     const room = await api.joinRoom(token)
-    useRooms().upsert(room)
+    useRooms().upsert(useRooms().afterReading(room, asked))
     joined.value = token
     await instance.joinRoom(token, room.sessionId)
     if (document.hidden) await setVisible(false)

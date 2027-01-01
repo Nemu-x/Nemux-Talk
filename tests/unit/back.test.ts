@@ -3,10 +3,10 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { nextTick, ref } from 'vue'
 import { closeWithBack } from '../../apps/web/src/lib/back'
 
-const router = vi.hoisted(() => ({ hooks: new Set<() => void>() }))
+const router = vi.hoisted(() => ({ hooks: new Set<(to: object, from: object) => void>() }))
 vi.mock('../../apps/web/src/router', () => ({
   router: {
-    afterEach: (hook: () => void) => {
+    afterEach: (hook: (to: object, from: object) => void) => {
       router.hooks.add(hook)
       return () => router.hooks.delete(hook)
     },
@@ -87,8 +87,11 @@ it('skips what was closed by going to another page', async () => {
 
 it('closes a call although the router hears about the step back as well', async () => {
   const open = ref(true)
-  const navigated = () => router.hooks.forEach((hook) => hook())
-  addEventListener('popstate', navigated)
+  const navigated = (to: string, from: string) =>
+    router.hooks.forEach((hook) => hook({ fullPath: to }, { fullPath: from }))
+  // Chromium runs the handler of the router first.
+  const first = () => navigated('/next', '/next')
+  addEventListener('popstate', first, { capture: true })
   const wrapper = mount({
     setup() {
       closeWithBack(
@@ -101,12 +104,12 @@ it('closes a call although the router hears about the step back as well', async 
   })
   // The call stays on top when another page opens below it.
   history.pushState({ page: 'next' }, '')
-  navigated()
+  navigated('/next', '/chat')
   expect(history.state).toMatchObject({ page: 'next', layer: expect.any(Number) })
   await back()
   expect([open.value, page()]).toEqual([false, 'next'])
   expect(history.state).not.toHaveProperty('layer')
-  removeEventListener('popstate', navigated)
+  removeEventListener('popstate', first, { capture: true })
   wrapper.unmount()
 })
 

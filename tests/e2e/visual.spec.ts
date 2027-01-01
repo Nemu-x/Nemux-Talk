@@ -36,9 +36,16 @@ test.beforeAll(async () => {
   const people = await Promise.all(['alice', 'bob', 'carol'].map((user) => Client.login(user)))
   const [, bob, carol] = people as [Client, Client, Client]
   alice = people[0]!
+  // The list is sorted by the second of the last message, so every conversation gets its own one.
+  const nextSecond = () => new Promise((resolve) => setTimeout(resolve, 1100))
+  // The first question creates the conversations that Talk gives to everybody.
+  await alice.api.rooms()
+  await nextSecond()
   const direct = (await carol.api.createOneToOne('alice')).token
   await carol.send(direct, 'Lunch at noon?')
+  await nextSecond()
   await bob.api.createOneToOne('alice').then((room) => bob.send(room.token, 'The report is ready'))
+  await nextSecond()
   token = (await alice.api.createGroup('Garden project')).token
   for (const user of ['bob', 'carol']) await alice.api.addParticipant(token, user, 'users')
   await alice.send(token, 'Good morning! Who can bring the **seeds**?')

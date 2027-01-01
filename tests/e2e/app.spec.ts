@@ -144,13 +144,16 @@ test('goes back to the place where somebody was', async ({ page, isMobile }) => 
   await room.click()
   await expect(page.getByTestId('message').filter({ hasText: line(30) })).toBeInViewport()
   const old = page.getByTestId('message').filter({ hasText: line(8) })
-  // Like a person, who uses a wheel or a finger for it.
+  await expect(room.locator('.badge'), 'read now').toHaveCount(0)
+  // Like a person, who uses a wheel or a finger for it. WebKit cannot scroll to what it has not drawn yet.
   await expect(async () => {
-    await old.dispatchEvent('wheel')
-    await old.scrollIntoViewIfNeeded()
+    await old.evaluate((element) => {
+      element.dispatchEvent(new WheelEvent('wheel', { bubbles: true }))
+      element.closest('.entry')!.scrollIntoView({ block: 'center' })
+    })
     await expect(page.getByTestId('to-bottom')).toBeVisible({ timeout: 500 })
+    await expect(old).toBeInViewport({ timeout: 500 })
   }).toPass()
-  await expect(old).toBeInViewport()
   await page.waitForTimeout(300)
 
   if (isMobile) {
