@@ -7,7 +7,7 @@ For maintainers.
 1. Set the same version in `package.json`, `package-lock.json` and `apps/nextcloud-app/appinfo/info.xml`.
 2. Rename "Unreleased" in `CHANGELOG.md` to the version and the date.
 3. Merge to `main`, and wait until every workflow is green.
-4. Tag: `git tag v0.1.0-alpha.2 && git push origin v0.1.0-alpha.1`
+4. Tag: `git tag v0.1.0-alpha.2 && git push origin v0.1.0-alpha.2`
 
 The workflow [Release](../.github/workflows/release.yml) repeats all checks for the tag. Only then it publishes:
 
@@ -23,7 +23,7 @@ Versions with a suffix such as `-alpha.1` become pre-releases. There is no `1.0.
 
 ## Nextcloud App Store
 
-**Nothing has been requested or published so far.** Each step here is a decision of the owner of the project.
+**The certificate has been requested, and nothing has been published so far.** Each step here is a decision of the owner of the project.
 
 ### Once: the certificate
 
