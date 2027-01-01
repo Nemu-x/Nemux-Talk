@@ -17,7 +17,7 @@
 **This is an alpha release.** The documentation lists what has been tested and what has not.
 
 Nemux Talk is an independent open-source project. It is not affiliated with or endorsed by Nextcloud GmbH.]]></description>
-	<version>0.1.0-alpha.1</version>
+	<version>0.1.0-alpha.2</version>
 	<licence>AGPL-3.0-or-later</licence>
 	<author homepage="https://github.com/Nemu-x">Nemu-x</author>
 	<namespace>NemuxTalk</namespace>

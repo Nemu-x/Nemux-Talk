@@ -31,7 +31,7 @@ const file = (name: string, content: BlobPart) => {
 const config = async (client: Client) => {
   const page = await (await client.fetch(`${APP}app/chats`)).text()
   const text = /data-config="([^"]+)"/.exec(page)![1]!
-  return JSON.parse(text.replaceAll('&quot;', '"').replaceAll('&#039;', "'").replaceAll('&amp;', '&'))
+  return JSON.parse(text.replaceAll('&quot;', '"').replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&amp;', '&'))
 }
 const manifest = async () => (await bob.fetch(`${APP}app.webmanifest`)).json()
 

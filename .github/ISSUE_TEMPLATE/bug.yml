@@ -19,7 +19,7 @@ body:
     id: versions
     attributes:
       label: Versions
-      placeholder: Nemux Talk 0.1.0-alpha.1, Nextcloud 34.0.7, Talk 24.0.11, with or without HPB
+      placeholder: Nemux Talk 0.1.0-alpha.2, Nextcloud 34.0.7, Talk 24.0.11, with or without HPB
     validations: { required: true }
   - type: input
     id: device

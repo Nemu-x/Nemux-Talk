@@ -136,10 +136,10 @@ it('can be limited to a group', async () => {
   await expect.poll(() => status(alice), { timeout: 8000, interval: 250 }).not.toBe(200)
   expect(await status(bob)).toBe(200)
   expect(sql('SELECT count(*) FROM oc_nemux_push_subs')).toBe('1')
+  // Somebody outside of the group writes, and the member still has to be notified.
   const count = device.received.length
   await stockStillWorks('From somebody outside of the group')
-  await new Promise((resolve) => setTimeout(resolve, 3000))
-  console.log(`pushes from outside of the group: ${device.received.length - count}`)
+  await expect.poll(() => device.received.length, { timeout: 8000 }).toBe(count + 1)
   occ('app:disable', 'nemux_talk')
   occ('app:enable', 'nemux_talk')
   await expect.poll(() => status(alice), { timeout: 8000, interval: 250 }).toBe(200)
