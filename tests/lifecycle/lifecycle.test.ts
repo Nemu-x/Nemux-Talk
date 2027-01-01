@@ -225,7 +225,12 @@ it('keeps its data and everything else when it is updated', async () => {
   expect((await alice.fetch(icons[0].src)).status).toBe(200)
   if (!first) {
     const page = (await (await alice.fetch(`${APP}app/chats`)).text()).replaceAll('\\/', '/')
-    for (const value of ['&quot;theme&quot;:&quot;amoled', 'example.com/legal', 'logo.png', '&quot;screenShare&quot;:false'])
+    for (const value of [
+      '&quot;theme&quot;:&quot;amoled',
+      'example.com/legal',
+      'logo.png',
+      '&quot;screenShare&quot;:false',
+    ])
       expect(page).toContain(value)
   }
   expect(sql('SELECT count(*) FROM oc_nemux_push_stats')).toMatch(/^\d+$/)

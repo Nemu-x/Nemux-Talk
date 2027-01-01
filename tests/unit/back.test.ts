@@ -3,7 +3,15 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { nextTick, ref } from 'vue'
 import { closeWithBack } from '../../apps/web/src/lib/back'
 
-vi.mock('../../apps/web/src/router', () => ({ router: { afterEach: () => () => undefined } }))
+const router = vi.hoisted(() => ({ hooks: new Set<() => void>() }))
+vi.mock('../../apps/web/src/router', () => ({
+  router: {
+    afterEach: (hook: () => void) => {
+      router.hooks.add(hook)
+      return () => router.hooks.delete(hook)
+    },
+  },
+}))
 
 let phone: boolean
 const settle = () => new Promise((resolve) => setTimeout(resolve, 60))
@@ -74,6 +82,31 @@ it('skips what was closed by going to another page', async () => {
   expect(page()).toBe('next')
   await back()
   expect([page(), history.state]).toEqual(['chat', expect.not.objectContaining({ layer: expect.anything() })])
+  wrapper.unmount()
+})
+
+it('closes a call although the router hears about the step back as well', async () => {
+  const open = ref(true)
+  const navigated = () => router.hooks.forEach((hook) => hook())
+  addEventListener('popstate', navigated)
+  const wrapper = mount({
+    setup() {
+      closeWithBack(
+        () => open.value,
+        () => (open.value = false),
+        true,
+      )
+      return () => null
+    },
+  })
+  // The call stays on top when another page opens below it.
+  history.pushState({ page: 'next' }, '')
+  navigated()
+  expect(history.state).toMatchObject({ page: 'next', layer: expect.any(Number) })
+  await back()
+  expect([open.value, page()]).toEqual([false, 'next'])
+  expect(history.state).not.toHaveProperty('layer')
+  removeEventListener('popstate', navigated)
   wrapper.unmount()
 })
 

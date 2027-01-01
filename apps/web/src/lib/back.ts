@@ -18,7 +18,7 @@ function add(close: () => void): number {
   return id
 }
 
-addEventListener('popstate', () => {
+function goneBack() {
   const now = current()
   for (const [id, close] of [...layers].reverse()) {
     if (id <= now) break
@@ -27,7 +27,9 @@ addEventListener('popstate', () => {
   }
   // The entry of something that was closed in another way. Nobody wants to stop there.
   if (now && !layers.has(now)) history.back()
-})
+}
+// Before the router, which would take the step back for a new page and put the layer on top again.
+addEventListener('popstate', goneBack, { capture: true })
 
 /**
  * On a phone "back" closes what lies on top, and only then leaves the page.

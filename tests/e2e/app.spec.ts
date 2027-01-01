@@ -144,8 +144,13 @@ test('goes back to the place where somebody was', async ({ page, isMobile }) => 
   await room.click()
   await expect(page.getByTestId('message').filter({ hasText: line(30) })).toBeInViewport()
   const old = page.getByTestId('message').filter({ hasText: line(8) })
-  await old.scrollIntoViewIfNeeded()
-  await expect(page.getByTestId('to-bottom')).toBeVisible()
+  // Like a person, who uses a wheel or a finger for it.
+  await expect(async () => {
+    await old.dispatchEvent('wheel')
+    await old.scrollIntoViewIfNeeded()
+    await expect(page.getByTestId('to-bottom')).toBeVisible({ timeout: 500 })
+  }).toPass()
+  await expect(old).toBeInViewport()
   await page.waitForTimeout(300)
 
   if (isMobile) {

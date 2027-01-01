@@ -13,7 +13,7 @@ const FULL_EVERY_MS = 5 * 60_000
 
 export function sortRooms(rooms: Iterable<Room>): Room[] {
   return [...rooms].sort(
-    (a, b) => Number(b.isFavorite) - Number(a.isFavorite) || b.lastActivity - a.lastActivity || a.id - b.id,
+    (a, b) => Number(b.isFavorite) - Number(a.isFavorite) || b.lastActivity - a.lastActivity || b.id - a.id,
   )
 }
 

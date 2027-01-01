@@ -1,6 +1,10 @@
 <script lang="ts">
 /** Where somebody stopped reading, as long as the app is open. */
-const positions = new Map<string, { id: number; offset: number }>()
+interface Place {
+  id: number
+  offset: number
+}
+const positions = new Map<string, Place>()
 </script>
 
 <script setup lang="ts">
@@ -62,6 +66,8 @@ const { features } = services().config
 const scroller = useTemplateRef<HTMLElement>('scroller')
 const composer = useTemplateRef<InstanceType<typeof ChatComposer>>('composer')
 const atBottom = ref(true)
+/** While the old place is looked for, only that moves the messages. */
+let returning = false
 const replyTo = shallowRef<ChatMessage | null>(null)
 const editing = shallowRef<ChatMessage | null>(null)
 const menu = shallowRef<{
@@ -136,9 +142,18 @@ watch(
     if (previous && previous[0] === token && previous[1] === thread) return
     if (previous) remember(previous[0], previous[1])
     closePanels()
+    // Nothing may run to the end while the old place is looked for.
+    returning = positions.has(`${token}/${thread ?? ''}`)
+    atBottom.value = !returning
     await chat.open(token, thread)
     await nextTick()
-    if (!(await returnTo(token, thread))) scrollToEnd()
+    const returned = await returnTo(token, thread)
+    if (chat.token !== token || chat.threadId !== thread) return
+    returning = false
+    if (!returned) {
+      atBottom.value = true
+      scrollToEnd()
+    }
     void loadPinned()
   },
   { immediate: true },
@@ -148,35 +163,41 @@ onBeforeUnmount(() => {
   chat.close()
 })
 
-function remember(token: string, thread?: number) {
-  const key = `${token}/${thread ?? ''}`
+/** The first message that can be seen, and where it is. */
+function visiblePlace(): Place | null {
   const top = scroller.value?.getBoundingClientRect().top ?? 0
   const row = [...(scroller.value?.querySelectorAll('.entry') ?? [])].find(
     (item) => item.getBoundingClientRect().bottom > top,
   )
-  if (!row || (atBottom.value && chat.atLatest)) positions.delete(key)
-  else positions.set(key, { id: Number(row.id.slice(8)), offset: row.getBoundingClientRect().top - top })
+  return row ? { id: Number(row.id.slice(8)), offset: row.getBoundingClientRect().top - top } : null
+}
+function moveTo({ id, offset }: Place): boolean {
+  const [element, row] = [scroller.value, document.getElementById(`message-${id}`)]
+  if (!element || !row) return false
+  element.scrollTop += row.getBoundingClientRect().top - element.getBoundingClientRect().top - offset
+  return true
+}
+function remember(token: string, thread?: number) {
+  const key = `${token}/${thread ?? ''}`
+  const place = visiblePlace()
+  if (!place || (atBottom.value && chat.atLatest)) positions.delete(key)
+  else positions.set(key, place)
 }
 /** New messages are more interesting than the place where somebody was. */
 async function returnTo(token: string, thread?: number): Promise<boolean> {
   const position = positions.get(`${token}/${thread ?? ''}`)
   if (!position || chat.unreadFrom || chat.token !== token) return false
-  atBottom.value = false
   try {
     await chat.jumpTo(position.id)
   } catch {
-    return !(atBottom.value = true)
+    return false
   }
   await nextTick()
-  const [element, row] = [scroller.value, document.getElementById(`message-${position.id}`)]
-  if (!element || !row || chat.token !== token) return !(atBottom.value = true)
-  // The first time the heights of the rows above are only estimated.
-  for (let round = 0; round < 3; round++) {
-    element.scrollTop +=
-      row.getBoundingClientRect().top - element.getBoundingClientRect().top - position.offset
+  // The first time the heights of the messages above are only estimated.
+  for (let round = 0; round < 5; round++) {
+    if (chat.token !== token || !moveTo(position)) return false
     await new Promise((resolve) => requestAnimationFrame(resolve))
   }
-  atBottom.value = false
   return true
 }
 
@@ -234,30 +255,45 @@ function scrollToEnd() {
 }
 /** Pictures get their height when they arrive, and the keyboard of a phone takes some away. */
 function keepEnd() {
-  if (atBottom.value && chat.atLatest) scrollToEnd()
+  if (atBottom.value && chat.atLatest && !returning) scrollToEnd()
 }
 const resized = new ResizeObserver(keepEnd)
 onMounted(() => scroller.value && resized.observe(scroller.value))
 onBeforeUnmount(() => resized.disconnect())
+const isAtEnd = ({ scrollHeight, scrollTop, clientHeight }: HTMLElement) =>
+  scrollHeight - scrollTop - clientHeight < 80
 let lastTop = 0
+let lastHeight = 0
+let lastTouched = 0
+const touched = () => (lastTouched = Date.now())
 async function onScroll() {
   const element = scroller.value
-  if (!element) return
+  if (!element || returning) return
   menu.value = null
-  // Content that grows also moves the end away. Only scrolling up means leaving it.
-  if (element.scrollHeight - element.scrollTop - element.clientHeight < 80) atBottom.value = true
-  else if (element.scrollTop < lastTop) atBottom.value = false
-  lastTop = element.scrollTop
-  if (element.scrollTop < 300) await older()
+  const { scrollTop, scrollHeight } = element
+  // Messages get their real height when they are drawn, which moves everything as well.
+  // Only a person who scrolls up leaves the end.
+  const byHand = scrollHeight === lastHeight || Date.now() - lastTouched < 1000
+  if (isAtEnd(element)) atBottom.value = true
+  else if (scrollTop < lastTop && byHand) atBottom.value = false
+  else keepEnd()
+  lastTop = scrollTop
+  lastHeight = scrollHeight
+  if (scrollTop < 300) await older()
 }
 async function older() {
-  const element = scroller.value
-  if (!element || chat.loadingOlder || !chat.hasOlder || chat.loading) return
-  const before = element.scrollHeight - element.scrollTop
+  if (!scroller.value || chat.loadingOlder || !chat.hasOlder || chat.loading) return
+  let place: Place | null = null
+  // Right before the older messages are drawn, because people go on scrolling until then.
+  const stop = watch(
+    () => chat.messages[0]?.id,
+    () => (place = visiblePlace()),
+  )
   await chat.loadOlder()
   await nextTick()
-  // Measured from the end, the visible message stays where it is.
-  element.scrollTop = element.scrollHeight - before
+  stop()
+  if (atBottom.value && chat.atLatest) scrollToEnd()
+  else if (place) moveTo(place)
 }
 watch(
   () => [chat.messages.at(-1)?.id, chat.outbox.length],
@@ -273,13 +309,16 @@ watch(
 async function jump(id: number) {
   await chat.jumpTo(id).catch((error) => ui.toast(errorText(error), 'error'))
   await nextTick()
+  atBottom.value = false
   document.getElementById(`message-${id}`)?.scrollIntoView({ block: 'center' })
+  if (scroller.value) atBottom.value = isAtEnd(scroller.value)
   highlighted.value = id
   setTimeout(() => (highlighted.value = 0), 2500)
 }
 async function toLatest() {
   await chat.jumpToLatest().catch((error) => ui.toast(errorText(error), 'error'))
   await nextTick()
+  atBottom.value = true
   scrollToEnd()
   void chat.markRead()
 }
@@ -495,6 +534,10 @@ function onDrop(event: DragEvent) {
         class="scroller"
         tabindex="-1"
         @scroll.passive="onScroll"
+        @wheel.passive="touched"
+        @touchmove.passive="touched"
+        @pointerdown.passive="touched"
+        @keydown="touched"
         @load.capture="keepEnd"
         @loadedmetadata.capture="keepEnd"
       >

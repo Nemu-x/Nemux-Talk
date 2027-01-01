@@ -36,6 +36,10 @@ closeWithBack(
   () => (call.minimized = true),
   true,
 )
+closeWithBack(
+  () => side.value !== '',
+  () => (side.value = ''),
+)
 
 // The whole page goes full screen, so a message or another call can still be seen.
 const canFullscreen = document.fullscreenEnabled
@@ -47,7 +51,11 @@ function toggleFullscreen() {
 }
 watch(
   () => call.minimized,
-  (minimized) => minimized && fullscreen.value && toggleFullscreen(),
+  (minimized) => {
+    if (!minimized) return
+    side.value = ''
+    if (fullscreen.value) toggleFullscreen()
+  },
 )
 const layout = ref<'grid' | 'speaker'>('grid')
 /** Stays with the last one who spoke, so that the picture does not jump in every pause. */
