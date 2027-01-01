@@ -3,6 +3,7 @@
 # only: it uses the network of the host, test passwords, and switches off rate limits.
 #
 #   scripts/ci/nextcloud.sh up [build/nemux_talk.tar.gz]   Nextcloud, Talk, test users, the app
+#     With NEMUX_FPM=1 it runs on PHP-FPM and Nginx instead of Apache with mod_php.
 #   scripts/ci/nextcloud.sh hpb                            signaling server and Janus
 #   scripts/ci/nextcloud.sh turn                           TURN server
 #   scripts/ci/nextcloud.sh folder                         move Nextcloud to /cloud, without pretty URLs
@@ -11,7 +12,8 @@
 #   scripts/ci/nextcloud.sh logs <folder>
 set -euo pipefail
 
-NEXTCLOUD_IMAGE=${NEXTCLOUD_IMAGE:-nextcloud:34.0.7-apache}
+if [ -n "${NEMUX_FPM:-}" ]; then variant=fpm; else variant=apache; fi
+NEXTCLOUD_IMAGE=${NEXTCLOUD_IMAGE:-nextcloud:34.0.7-$variant}
 TALK_VERSION=${TALK_VERSION:-24.0.11}
 WORK=${NEMUX_TEST_DIR:-build/test}
 PASSWORD=nemux-test-password-1
@@ -48,10 +50,14 @@ up() {
   docker pull -q "$NEXTCLOUD_IMAGE" >/dev/null
   wait
   wait_for nemux-database docker exec nemux-database pg_isready -h localhost -U nextcloud
-  docker run -d --name nemux-nextcloud --network host \
+  docker run -d --name nemux-nextcloud --network host -v nemux-html:/var/www/html \
     -e POSTGRES_HOST=localhost -e POSTGRES_DB=nextcloud -e POSTGRES_USER=nextcloud -e POSTGRES_PASSWORD=$PASSWORD \
     -e NEXTCLOUD_ADMIN_USER=admin -e NEXTCLOUD_ADMIN_PASSWORD=$PASSWORD -e NEXTCLOUD_TRUSTED_DOMAINS=localhost \
     "$NEXTCLOUD_IMAGE" >/dev/null
+  if [ -n "${NEMUX_FPM:-}" ]; then
+    docker run -d --name nemux-nginx --network host -v nemux-html:/var/www/html:ro \
+      -v "$PWD/scripts/ci/nginx-fpm.conf:/etc/nginx/conf.d/default.conf:ro" nginx:1.31.7-alpine >/dev/null
+  fi
   wait_for nemux-nextcloud sh -c 'curl -fsS http://localhost/status.php | grep -q "\"installed\":true"'
 
   docker exec -i nemux-nextcloud sh -c 'mkdir -p custom_apps && tar -xz -C custom_apps && chown -R www-data: custom_apps' <"$WORK/spreed.tar.gz"
@@ -117,7 +123,7 @@ container() {
 
 logs() {
   mkdir -p "$1"
-  for name in nextcloud database signaling janus turn client; do docker logs "nemux-$name" >"$1/$name.log" 2>&1 || true; done
+  for name in nextcloud database signaling janus turn client nginx; do docker logs "nemux-$name" >"$1/$name.log" 2>&1 || true; done
   docker exec nemux-nextcloud cat data/nextcloud.log >"$1/nextcloud.json.log" || true
 }
 

@@ -9,7 +9,7 @@ What has been verified, and by what. "CI" means the automated tests in [Testing]
 | Nextcloud | 34.0.7 | CI |
 | Talk | 24.0.11 | CI |
 | Notifications | 7.0.1 | CI, both kinds of push next to each other |
-| PHP | 8.2 to 8.5 | 8.5 with Apache and `mod_php`: CI. 8.2: syntax only. PHP-FPM: not tested |
+| PHP | 8.2 to 8.5 | Version of the official container with Apache and `mod_php`, and with Nginx and PHP-FPM: CI. 8.2 and 8.5: syntax |
 | PostgreSQL | 17 | CI. MySQL, MariaDB and SQLite: not tested |
 | High Performance Backend | 2.2.1 with Janus | CI |
 | TURN | coturn 4.19.2, UDP | CI. TURN over TLS: not tested |

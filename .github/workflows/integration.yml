@@ -13,12 +13,18 @@ concurrency:
   cancel-in-progress: true
 jobs:
   test:
+    name: ${{ matrix.name }}
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
-        suite: [integration, lifecycle]
+        include:
+          - { name: integration, suite: integration }
+          - { name: integration on PHP-FPM, suite: integration, fpm: '1' }
+          - { name: lifecycle, suite: lifecycle }
+    env:
+      NEMUX_FPM: ${{ matrix.fpm }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -39,6 +45,6 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
-          name: logs-${{ matrix.suite }}
+          name: logs-${{ matrix.name }}
           path: build/logs
           retention-days: 3
