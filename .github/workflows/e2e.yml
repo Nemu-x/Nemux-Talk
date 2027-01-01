@@ -37,8 +37,8 @@ jobs:
               services: container,
               app: /talk/,
             }
-          - { name: calls, browsers: chromium, run: --project=chromium call }
-          - { name: calls with HPB, browsers: chromium, run: --project=chromium call, services: hpb }
+          - { name: calls, browsers: chromium firefox, run: --project=chromium call audio }
+          - { name: calls with HPB, browsers: chromium firefox, run: --project=chromium call audio, services: hpb }
           - {
               name: calls through TURN,
               browsers: chromium,

@@ -27,7 +27,6 @@ export default defineConfig({
           args: [
             '--use-fake-device-for-media-stream',
             '--use-fake-ui-for-media-stream',
-            '--autoplay-policy=no-user-gesture-required',
           ],
         },
       },

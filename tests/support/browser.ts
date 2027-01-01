@@ -16,10 +16,16 @@ export async function signIn(page: Page, user: string, path = 'app/chats'): Prom
   await expect(page.locator('.shell')).toBeVisible()
 }
 
-/** Counts what really arrives, and can forbid direct connections to prove that TURN works. */
+/**
+ * Measures what really arrives, and can forbid direct connections to prove that TURN works.
+ * The loudness is taken from the decoded sound of every received track, so silence, a muted
+ * sender or a connection without sound do not pass as audio.
+ */
 export async function watchCalls(context: BrowserContext, relayOnly = false): Promise<void> {
   await context.addInitScript((relay) => {
     const all: RTCPeerConnection[] = []
+    const meters = new Map<string, { track: MediaStreamTrack; analyser: AnalyserNode }>()
+    let audio: AudioContext | null = null
     const Original = window.RTCPeerConnection
     window.RTCPeerConnection = class extends Original {
       constructor(config: RTCConfiguration = {}) {
@@ -27,14 +33,33 @@ export async function watchCalls(context: BrowserContext, relayOnly = false): Pr
         all.push(this)
       }
     }
+    const meter = (track: MediaStreamTrack) => {
+      let found = meters.get(track.id)
+      if (!found) {
+        audio ??= new AudioContext()
+        const analyser = audio.createAnalyser()
+        analyser.fftSize = 2048
+        audio.createMediaStreamSource(new MediaStream([track])).connect(analyser)
+        meters.set(track.id, (found = { track, analyser }))
+      }
+      const samples = new Float32Array(found.analyser.fftSize)
+      found.analyser.getFloatTimeDomainData(samples)
+      return Math.sqrt(samples.reduce((sum, value) => sum + value * value, 0) / samples.length)
+    }
     Object.assign(window, {
       receivedMedia: async () => {
-        const total = { audio: 0, video: 0, relayed: false }
+        const total = { audio: 0, video: 0, energy: 0, level: 0, relayed: false }
         for (const connection of all) {
           if (connection.connectionState !== 'connected') continue
+          for (const { track } of connection.getReceivers())
+            if (track.kind === 'audio' && track.readyState === 'live')
+              total.level = Math.max(total.level, meter(track))
           const report = await connection.getStats()
           report.forEach((item) => {
-            if (item.type === 'inbound-rtp' && item.kind === 'audio') total.audio += item.packetsReceived
+            if (item.type === 'inbound-rtp' && item.kind === 'audio') {
+              total.audio += item.packetsReceived
+              total.energy += item.totalAudioEnergy ?? 0
+            }
             if (item.type === 'inbound-rtp' && item.kind === 'video') total.video += item.framesDecoded ?? 0
             if (item.type === 'candidate-pair' && item.nominated && item.state === 'succeeded') {
               total.relayed ||= report.get(item.localCandidateId)?.candidateType === 'relay'
@@ -48,8 +73,13 @@ export async function watchCalls(context: BrowserContext, relayOnly = false): Pr
 }
 
 export interface Media {
+  /** Packets */
   audio: number
+  /** Decoded frames */
   video: number
+  energy: number
+  /** Loudness of the decoded sound right now, 0 to 1 */
+  level: number
   relayed: boolean
 }
 export const media = (page: Page): Promise<Media> =>
@@ -66,6 +96,44 @@ export async function expectMedia(page: Page, kinds: ('audio' | 'video')[]): Pro
       .poll(async () => (await media(page))[kind], { message: `more ${kind}` })
       .toBeGreaterThan(before + 10)
   }
+  if (kinds.includes('audio')) await expectSound(page)
+}
+
+/** The test microphones beep, so the loudest of several samples counts. */
+async function loudest(page: Page, samples = 15): Promise<number> {
+  let level = 0
+  for (let i = 0; i < samples; i++) {
+    level = Math.max(level, (await media(page)).level)
+    await page.waitForTimeout(100)
+  }
+  return level
+}
+export async function expectSound(page: Page): Promise<void> {
+  await expect
+    .poll(() => loudest(page), { timeout: 30_000, message: 'loudness of the received sound' })
+    .toBeGreaterThan(0.005)
+}
+export async function expectSilence(page: Page): Promise<void> {
+  await expect
+    .poll(() => loudest(page), { timeout: 30_000, message: 'silence after muting' })
+    .toBeLessThan(0.001)
+}
+
+/** Sound can arrive and still not be heard: the element that plays it has to run, unmuted. */
+export async function expectPlayback(page: Page): Promise<void> {
+  const playing = () =>
+    page.evaluate(
+      () =>
+        [...document.querySelectorAll('audio')].filter(
+          (item) =>
+            !item.paused &&
+            !item.muted &&
+            item.volume > 0 &&
+            item.currentTime > 0 &&
+            (item.srcObject as MediaStream | null)?.getAudioTracks().some((track) => track.readyState === 'live'),
+        ).length,
+    )
+  await expect.poll(playing, { message: 'audio element that plays' }).toBeGreaterThan(0)
 }
 
 /**
