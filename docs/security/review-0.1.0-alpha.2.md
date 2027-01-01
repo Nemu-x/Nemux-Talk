@@ -2,7 +2,7 @@
 
 Compared with the published 0.1.0-alpha.1. Done by the AI agent that also wrote the code (Claude Code, claude-opus-5-6), with the automated tests named below. **No person has read the code line by line, and nobody outside of the project has reviewed it.**
 
-Release approved by the owner: yes, 2027-01-01, as a public alpha for a test group, if all checks pass. This is an approval of the release, not a review of the code by a person.
+Release approved by the owner: not yet. The release waits until the owner has seen the changes and the decisions below.
 
 ## What changed, and what proves it
 
@@ -45,7 +45,7 @@ Private interfaces: none. `check-repository.mjs` and PHPStan fail if one appears
 
 ## Decisions of the owner
 
-These are choices, not mistakes. Alpha 2 is released with the first column.
+These are choices, not mistakes. The owner has not decided yet.
 
 | As it is | Instead |
 | --- | --- |
