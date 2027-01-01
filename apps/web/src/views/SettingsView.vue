@@ -399,8 +399,11 @@ const isOn = (event: Event) => (event.target as HTMLInputElement).checked
         {{ t(testing.length ? 'settings.stopTest' : 'settings.testDevices') }}
       </button>
       <div class="option">
-        <span>{{ t('settings.network') }}</span
-        ><button class="btn" :disabled="networkBusy" @click="testNetwork">
+        <span>{{ t('settings.network') }}</span><button
+          class="btn"
+          :disabled="networkBusy"
+          @click="testNetwork"
+        >
           {{ t('settings.network.run') }}
         </button>
       </div>

@@ -9,7 +9,8 @@ import { snapshot } from '../support/snapshot'
 const ARCHIVE = 'build/nemux_talk.tar.gz'
 const OLD = 'build/old'
 const STOCK = '/apps/notifications/api/v2/webpush'
-const install = (archive: string) => execFileSync('scripts/ci/nextcloud.sh', ['install', archive], { stdio: 'inherit' })
+const install = (archive: string) =>
+  execFileSync('scripts/ci/nextcloud.sh', ['install', archive], { stdio: 'inherit' })
 
 let receiver: PushReceiver
 let alice: Client
@@ -28,7 +29,12 @@ beforeAll(async () => {
   ;[alice, bob] = await Promise.all([Client.login('alice'), Client.login('bob')])
   token = (await alice.api.createOneToOne('bob')).token
   stock = receiver.device()
-  const body = { endpoint: stock.endpoint, uaPublicKey: stock.keys.p256dh, auth: stock.keys.auth, appTypes: 'all' }
+  const body = {
+    endpoint: stock.endpoint,
+    uaPublicKey: stock.keys.p256dh,
+    auth: stock.keys.auth,
+    appTypes: 'all',
+  }
   await bob.http.ocs('POST', STOCK, { body })
   const { activationToken } = (await stock.take()).payload
   await bob.http.ocs('POST', `${STOCK}/activate`, { body: { activationToken } })
@@ -69,7 +75,9 @@ it('limits its worker and its manifest to its own path', async () => {
 
 it('keeps its data and everything else when it is updated', async () => {
   const device = receiver.device()
-  await bob.http.ocs('POST', '/apps/nemux_talk/api/v1/push', { body: { endpoint: device.endpoint, ...device.keys } })
+  await bob.http.ocs('POST', '/apps/nemux_talk/api/v1/push', {
+    body: { endpoint: device.endpoint, ...device.keys },
+  })
   const { payload } = await device.take()
   await bob.http.ocs('POST', '/apps/nemux_talk/api/v1/push/activate', { body: { token: payload.token } })
 
@@ -82,8 +90,12 @@ it('keeps its data and everything else when it is updated', async () => {
 
 it('leaves no personal data and nothing else behind when it is removed', async () => {
   occ('app:remove', 'nemux_talk')
-  expect(sql('SELECT (SELECT count(*) FROM oc_nemux_push_subs) + (SELECT count(*) FROM oc_nemux_push_queue)')).toBe('0')
-  expect(sql("SELECT count(*) FROM oc_appconfig WHERE appid = 'nemux_talk' AND configkey = 'push_private_key'")).toBe('0')
+  expect(
+    sql('SELECT (SELECT count(*) FROM oc_nemux_push_subs) + (SELECT count(*) FROM oc_nemux_push_queue)'),
+  ).toBe('0')
+  expect(
+    sql("SELECT count(*) FROM oc_appconfig WHERE appid = 'nemux_talk' AND configkey = 'push_private_key'"),
+  ).toBe('0')
   expect(await snapshot()).toEqual(before)
   await stockStillWorks('After the removal')
   expect((await alice.fetch('/index.php/apps/nemux_talk/worker.js')).status).toBe(404)
@@ -91,7 +103,10 @@ it('leaves no personal data and nothing else behind when it is removed', async (
 
 it('can be installed again', async () => {
   install(ARCHIVE)
-  const { data } = await bob.http.ocs<{ publicKey: string; devices: number }>('GET', '/apps/nemux_talk/api/v1/push')
+  const { data } = await bob.http.ocs<{ publicKey: string; devices: number }>(
+    'GET',
+    '/apps/nemux_talk/api/v1/push',
+  )
   expect(data).toEqual({ publicKey: expect.stringMatching(/^B[\w-]{86}$/), devices: 0 })
   expect(await snapshot()).toEqual(before)
 })

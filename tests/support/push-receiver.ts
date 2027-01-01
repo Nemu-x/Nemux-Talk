@@ -1,4 +1,12 @@
-import { createDecipheriv, createECDH, createPublicKey, type ECDH, hkdfSync, randomBytes, verify } from 'node:crypto'
+import {
+  createDecipheriv,
+  createECDH,
+  createPublicKey,
+  type ECDH,
+  hkdfSync,
+  randomBytes,
+  verify,
+} from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { createServer, type Server } from 'node:https'
 
@@ -42,7 +50,11 @@ export class Device {
     const info = Buffer.concat([Buffer.from('WebPush: info\0'), this.ecdh.getPublicKey(), sender])
     const input = derive(this.ecdh.computeSecret(sender), this.secret, info, 32)
     const key = derive(input, salt, 'Content-Encoding: aes128gcm\0', 16)
-    const decipher = createDecipheriv('aes-128-gcm', key, derive(input, salt, 'Content-Encoding: nonce\0', 12))
+    const decipher = createDecipheriv(
+      'aes-128-gcm',
+      key,
+      derive(input, salt, 'Content-Encoding: nonce\0', 12),
+    )
     decipher.setAuthTag(cipher.subarray(-16))
     const plain = Buffer.concat([decipher.update(cipher.subarray(0, -16)), decipher.final()])
     if (plain.at(-1) !== 2) throw new Error('Wrong padding')
@@ -121,11 +133,24 @@ function checkSender(authorization: string): string {
   const [, token = '', key = ''] = /^vapid t=([^,\s]+),\s*k=(\S+)$/.exec(authorization) ?? []
   const [header, claims, signature] = token.split('.') as [string, string, string]
   const point = Buffer.from(key, 'base64url')
-  const jwk = { kty: 'EC', crv: 'P-256', x: base64url(point.subarray(1, 33)), y: base64url(point.subarray(33)) }
+  const jwk = {
+    kty: 'EC',
+    crv: 'P-256',
+    x: base64url(point.subarray(1, 33)),
+    y: base64url(point.subarray(33)),
+  }
   const publicKey = createPublicKey({ key: jwk, format: 'jwk' })
   const signed = Buffer.from(`${header}.${claims}`)
-  const valid = verify('sha256', signed, { key: publicKey, dsaEncoding: 'ieee-p1363' }, Buffer.from(signature, 'base64url'))
-  const { aud, exp, sub } = JSON.parse(Buffer.from(claims, 'base64url').toString()) as Record<string, string | number>
+  const valid = verify(
+    'sha256',
+    signed,
+    { key: publicKey, dsaEncoding: 'ieee-p1363' },
+    Buffer.from(signature, 'base64url'),
+  )
+  const { aud, exp, sub } = JSON.parse(Buffer.from(claims, 'base64url').toString()) as Record<
+    string,
+    string | number
+  >
   if (!valid) throw new Error('Wrong VAPID signature')
   if (aud !== `https://localhost:${PORT}`) throw new Error(`Wrong audience ${aud}`)
   const seconds = Number(exp) - Date.now() / 1000

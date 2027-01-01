@@ -38,7 +38,11 @@ async function group(name: string, ...members: string[]): Promise<string> {
 
 beforeAll(async () => {
   receiver = await new PushReceiver().start()
-  ;[alice, bob, carol] = await Promise.all([Client.login('alice'), Client.login('bob'), Client.login('carol')])
+  ;[alice, bob, carol] = await Promise.all([
+    Client.login('alice'),
+    Client.login('bob'),
+    Client.login('carol'),
+  ])
   direct = (await alice.api.createOneToOne('bob')).token
 })
 afterAll(() => receiver.stop())
@@ -84,7 +88,10 @@ describe('subscription', () => {
       'file:///etc/passwd',
       'https://fcm.googleapis.com/',
     ]) {
-      await expect(bob.http.ocs('POST', PUSH, { body: { endpoint, ...keys } }), endpoint).rejects.toMatchObject({
+      await expect(
+        bob.http.ocs('POST', PUSH, { body: { endpoint, ...keys } }),
+        endpoint,
+      ).rejects.toMatchObject({
         status: 400,
         message: 'endpoint',
       })
@@ -116,7 +123,9 @@ describe('subscription', () => {
 
   it('can be tested', async () => {
     const device = await activeDevice(bob)
-    const { data } = await bob.http.ocs<{ id: string }>('POST', `${PUSH}/test`, { body: { endpoint: device.endpoint } })
+    const { data } = await bob.http.ocs<{ id: string }>('POST', `${PUSH}/test`, {
+      body: { endpoint: device.endpoint },
+    })
     expect((await device.take()).payload).toEqual({ v: 1, t: 'test', id: data.id })
   })
 
@@ -158,7 +167,9 @@ describe('subscription', () => {
 
   it('keeps the private key encrypted and out of the configuration list', () => {
     expect(occ('config:list', 'nemux_talk')).not.toContain('PRIVATE KEY')
-    expect(sql("SELECT configvalue FROM oc_appconfig WHERE configkey = 'push_private_key'")).not.toContain('PRIVATE KEY')
+    expect(sql("SELECT configvalue FROM oc_appconfig WHERE configkey = 'push_private_key'")).not.toContain(
+      'PRIVATE KEY',
+    )
   })
 })
 
@@ -226,7 +237,9 @@ describe('messages', () => {
     device.answers = [{ status: 503 }, { status: 429, headers: { 'Retry-After': '1200' } }]
     await alice.send(direct, 'Persistent')
     await expect.poll(() => sql('SELECT attempts FROM oc_nemux_push_queue')).toBe('1')
-    expect(sql('SELECT notification FROM oc_nemux_push_queue'), 'no text in the database').not.toContain('Persistent')
+    expect(sql('SELECT notification FROM oc_nemux_push_queue'), 'no text in the database').not.toContain(
+      'Persistent',
+    )
     runPushJob()
     const wait = Number(sql('SELECT next_at FROM oc_nemux_push_queue')) - Date.now() / 1000
     expect(wait, 'Retry-After').toBeGreaterThan(1100)
@@ -283,7 +296,11 @@ describe('calls', () => {
     expect(Number(push.payload.exp) - Number(push.payload.at)).toBe(45)
     await alice.api.leaveCall(direct)
     const missed = await device.take()
-    expect(missed.payload).toMatchObject({ t: 'missed', room: direct, title: expect.stringContaining('missed') })
+    expect(missed.payload).toMatchObject({
+      t: 'missed',
+      room: direct,
+      title: expect.stringContaining('missed'),
+    })
     expect(missed.headers.topic).toBe(push.headers.topic)
     await alice.api.leaveRoom(direct)
   })
@@ -315,7 +332,8 @@ describe('calls', () => {
     const token = await group('Team call', 'bob', 'carol')
     const devices = [await activeDevice(bob), await activeDevice(carol)]
     await start(alice, token, 3)
-    for (const device of devices) expect((await device.take()).payload).toMatchObject({ t: 'call', room: token })
+    for (const device of devices)
+      expect((await device.take()).payload).toMatchObject({ t: 'call', room: token })
     await alice.api.leaveCall(token)
     await alice.api.leaveRoom(token)
   })
@@ -324,7 +342,12 @@ describe('calls', () => {
 describe('the notifications of Nextcloud', () => {
   it('keep their own subscription in the same browser session', async () => {
     const stock = receiver.device()
-    const body = { endpoint: stock.endpoint, uaPublicKey: stock.keys.p256dh, auth: stock.keys.auth, appTypes: 'all' }
+    const body = {
+      endpoint: stock.endpoint,
+      uaPublicKey: stock.keys.p256dh,
+      auth: stock.keys.auth,
+      appTypes: 'all',
+    }
     expect((await bob.http.ocs('POST', STOCK, { body })).status).toBe(201)
     const { activationToken } = (await stock.take()).payload
     await bob.http.ocs('POST', `${STOCK}/activate`, { body: { activationToken } })

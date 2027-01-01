@@ -147,7 +147,11 @@ export class Peer extends Emitter<PeerEvents> {
   private async attachToOffer(send: NonNullable<PeerOptions['send']>): Promise<void> {
     for (const transceiver of this.pc.getTransceivers()) {
       const kind = transceiver.receiver.track.kind as 'audio' | 'video'
-      if (transceiver.currentDirection === 'stopped' || (kind === 'audio' ? this.audioSender : this.videoSender)) continue
+      if (
+        transceiver.currentDirection === 'stopped' ||
+        (kind === 'audio' ? this.audioSender : this.videoSender)
+      )
+        continue
       transceiver.direction = 'sendrecv'
       transceiver.sender.setStreams?.(this.localStream)
       await transceiver.sender.replaceTrack(send[kind])

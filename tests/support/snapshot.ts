@@ -41,8 +41,12 @@ export async function snapshot(): Promise<Record<string, unknown>> {
     settings: sql(
       "SELECT appid, configkey, configvalue FROM oc_appconfig WHERE appid IN ('notifications', 'spreed', 'theming', 'files') AND configkey NOT LIKE '%last%' ORDER BY 1, 2",
     ),
-    jobs: sql("SELECT DISTINCT class FROM oc_jobs WHERE class NOT LIKE '%NemuxTalk%' AND class LIKE 'OCA%' ORDER BY 1"),
-    files: shell('find . -path ./data -prune -o -path ./custom_apps/nemux_talk -prune -o -type f -exec md5sum {} + | sort -k2 | md5sum'),
+    jobs: sql(
+      "SELECT DISTINCT class FROM oc_jobs WHERE class NOT LIKE '%NemuxTalk%' AND class LIKE 'OCA%' ORDER BY 1",
+    ),
+    files: shell(
+      'find . -path ./data -prune -o -path ./custom_apps/nemux_talk -prune -o -type f -exec md5sum {} + | sort -k2 | md5sum',
+    ),
     core: occ('integrity:check-core'),
   }
 }

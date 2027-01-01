@@ -23,7 +23,6 @@ const encodePath = (value: string) => value.split('/').map(encodeURIComponent).j
 
 /** Strips characters that Nextcloud rejects or that would change the target folder. */
 export function safeFileName(name: string): string {
-  // eslint-disable-next-line no-control-regex
   const clean = name
     .replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_')
     .replace(/^\.+/, '_')

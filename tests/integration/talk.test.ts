@@ -7,7 +7,11 @@ let bob: Client
 let carol: Client
 
 beforeAll(async () => {
-  ;[alice, bob, carol] = await Promise.all([Client.login('alice'), Client.login('bob'), Client.login('carol')])
+  ;[alice, bob, carol] = await Promise.all([
+    Client.login('alice'),
+    Client.login('bob'),
+    Client.login('carol'),
+  ])
 })
 
 describe('session', () => {
