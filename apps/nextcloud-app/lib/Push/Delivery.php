@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace OCA\NemuxTalk\Push;
 
 use OCA\NemuxTalk\AppInfo\Application;
+use OCA\NemuxTalk\Service\Features;
 use OCP\App\IAppManager;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\IDBConnection;
@@ -58,6 +59,8 @@ class Delivery {
 		private IDBConnection $db,
 		private ITimeFactory $time,
 		private LoggerInterface $logger,
+		private Stats $stats,
+		private Features $features,
 	) {
 	}
 
@@ -239,10 +242,12 @@ class Delivery {
 
 	/** For the activation and the test, where a person waits for the result. */
 	public function sendNow(Push $push): string {
-		[[$result]] = $this->sender->send([$push], microtime(true) + 1);
+		$results = $this->sender->send([$push], microtime(true) + 1);
+		[[$result]] = $results;
 		if ($result === Sender::GONE) {
 			$this->store->deleteSubscription($push->subscription['id']);
 		}
+		$this->stats->count($results);
 		return $result;
 	}
 
@@ -252,7 +257,8 @@ class Delivery {
 			return;
 		}
 		$now = $this->time->getTime();
-		foreach ($this->sender->send($pushes, $deadline) as $index => [$result, $wait]) {
+		$results = $this->sender->send($pushes, $deadline);
+		foreach ($results as $index => [$result, $wait]) {
 			$push = $pushes[$index];
 			if ($result === Sender::GONE) {
 				$this->store->deleteSubscription($push->subscription['id']);
@@ -273,6 +279,7 @@ class Delivery {
 				$this->store->enqueue($push->subscription['id'], $push->event->encode(), $attempts, $next, $push->event->expires());
 			}
 		}
+		$this->stats->count($results);
 	}
 
 	/**
@@ -288,7 +295,7 @@ class Delivery {
 			'at' => $event->time(),
 			'exp' => $event->expires(),
 		];
-		if ($device['previews']) {
+		if ($device['previews'] && $this->features->enabled('previews')) {
 			$payload += ['title' => $content[0], 'body' => $content[1]];
 		}
 		$topic = $event->concernsCall() ? self::topic((string)$event->room()) : '';

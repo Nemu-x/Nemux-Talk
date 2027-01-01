@@ -11,6 +11,7 @@ namespace OCA\NemuxTalk\Settings;
 
 use OCA\NemuxTalk\AppInfo\Application;
 use OCA\NemuxTalk\Service\Branding;
+use OCA\NemuxTalk\Service\Features;
 use OCP\AppFramework\Http\TemplateResponse;
 use OCP\Settings\ISettings;
 use OCP\Util;
@@ -18,6 +19,7 @@ use OCP\Util;
 class Admin implements ISettings {
 	public function __construct(
 		private Branding $branding,
+		private Features $features,
 	) {
 	}
 
@@ -27,7 +29,8 @@ class Admin implements ISettings {
 		Util::addStyle(Application::APP_ID, 'admin');
 		return new TemplateResponse(Application::APP_ID, 'admin', [
 			'values' => $this->branding->values(),
-			'logo' => $this->branding->iconUrl('icon-192.png'),
+			'images' => ['icon' => $this->branding->iconUrl('icon-192.png'), 'logo' => $this->branding->iconUrl('logo.png')],
+			'features' => $this->features->values(),
 		]);
 	}
 

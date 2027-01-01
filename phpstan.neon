@@ -1,4 +1,5 @@
-# Used by .github/workflows/security.yml, which puts the API of Nextcloud into build/phpstan.
+# Everything outside of the public API (OCP) is an unknown class here, and that is the point:
+# the app must not use anything else. Used by .github/workflows/security.yml, which puts the API of Nextcloud into build/phpstan.
 parameters:
 	level: 5
 	paths:
@@ -10,5 +11,3 @@ parameters:
 	ignoreErrors:
 		# Talk is only used by name, so that nothing breaks while it is missing.
 		- '#OCA\\Talk\\Events\\CallEnded(ForEveryone)?Event#'
-		# The one class that is not public, see PushController::tokenId().
-		- '#OC\\Authentication\\Token\\IProvider#'

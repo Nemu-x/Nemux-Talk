@@ -23,11 +23,22 @@ use OCP\IURLGenerator;
 class Branding {
 	public const DEFAULTS = [
 		'name' => 'Nemux Talk',
+		'shortName' => '',
 		'organisation' => '',
 		'primaryColor' => '#2f6bff',
+		'backgroundColor' => '#0b0f18',
+		'theme' => 'system',
+		'welcomeTitle' => '',
+		'welcomeText' => '',
+		'footer' => '',
 		'supportUrl' => '',
 		'privacyUrl' => '',
+		'legalUrl' => '',
 	];
+	public const THEMES = ['system', 'light', 'dark', 'amoled'];
+	/** Home screens cut off longer names. */
+	private const LENGTHS = ['shortName' => 12, 'welcomeText' => 500, 'footer' => 200];
+	private const DEFAULT_LENGTH = 64;
 	/** File name => edge length in pixels; the same names exist as bundled defaults. */
 	public const ICONS = [
 		'icon-192.png' => 192,
@@ -35,8 +46,14 @@ class Branding {
 		'maskable-512.png' => 512,
 		'apple-touch-icon.png' => 180,
 	];
+	/** The app icon is for the system, the logo is shown inside of the app. */
+	public const IMAGES = ['icon' => 'icon-512.png', 'logo' => 'logo.png'];
+	private const LOGO_EDGE = 256;
+	private const VERSIONS = ['icon' => 'logoVersion', 'logo' => 'innerLogoVersion'];
 	private const MAX_BYTES = 2 * 1024 * 1024;
 	private const MAX_PIXELS = 4096;
+	private const FORMAT = 'nemux-talk-branding';
+	private const FORMAT_VERSION = 1;
 
 	public function __construct(
 		private IAppConfig $config,
@@ -55,30 +72,48 @@ class Branding {
 	}
 
 	/**
-	 * @param array<string, mixed> $input
+	 * @param array<array-key, mixed> $input the fields to change; an empty text restores the default
 	 * @throws InvalidArgumentException with the name of the invalid field
 	 */
 	public function save(array $input): void {
-		$clean = [];
-		foreach (array_keys(self::DEFAULTS) as $key) {
-			$value = $input[$key] ?? '';
-			if (!is_string($value)) {
-				throw new InvalidArgumentException($key);
-			}
-			$value = trim($value);
-			$valid = match ($key) {
-				'primaryColor' => $value === '' || preg_match('/^#[0-9a-f]{6}$/i', $value) === 1,
-				'supportUrl', 'privacyUrl' => $value === '' || self::isHttpsUrl($value),
-				default => mb_strlen($value) <= 64 && preg_match('/[\x00-\x1f\x7f]/', $value) === 0,
-			};
-			if (!$valid) {
-				throw new InvalidArgumentException($key);
-			}
-			$clean[$key] = $value;
-		}
+		$clean = self::check($input);
+		$before = $this->values()['primaryColor'];
 		foreach ($clean as $key => $value) {
 			$this->config->setAppValueString($key, $value);
 		}
+		// Icons that the system crops have the accent colour behind them.
+		$icon = $this->image('icon');
+		if ($icon !== null && $before !== $this->values()['primaryColor']) {
+			$this->saveImage('icon', $icon);
+		}
+	}
+
+	/**
+	 * @param array<array-key, mixed> $input
+	 * @return array<string, string>
+	 * @throws InvalidArgumentException
+	 */
+	private static function check(array $input): array {
+		$clean = [];
+		foreach ($input as $key => $value) {
+			if (!isset(self::DEFAULTS[$key]) || !is_string($value)) {
+				throw new InvalidArgumentException((string)$key);
+			}
+			$value = trim($value);
+			$valid = $value === '' || match ($key) {
+				'primaryColor', 'backgroundColor' => preg_match('/^#[0-9a-f]{6}$/iD', $value) === 1,
+				'supportUrl', 'privacyUrl', 'legalUrl' => self::isHttpsUrl($value),
+				'theme' => in_array($value, self::THEMES, true),
+				default => mb_check_encoding($value, 'UTF-8')
+					&& mb_strlen($value) <= (self::LENGTHS[$key] ?? self::DEFAULT_LENGTH)
+					&& preg_match($key === 'welcomeText' ? '/[\x00-\x09\x0b-\x1f\x7f]/' : '/[\x00-\x1f\x7f]/', $value) === 0,
+			};
+			if (!$valid) {
+				throw new InvalidArgumentException((string)$key);
+			}
+			$clean[(string)$key] = $value;
+		}
+		return $clean;
 	}
 
 	public static function isHttpsUrl(string $url): bool {
@@ -88,55 +123,78 @@ class Branding {
 			&& parse_url($url, PHP_URL_USER) === null;
 	}
 
+	// --- images
+
 	/**
 	 * The upload is decoded and drawn anew in every size, so nothing but pixels survives.
 	 *
 	 * @throws InvalidArgumentException
 	 */
-	public function saveLogo(string $data): void {
-		$size = strlen($data) <= self::MAX_BYTES ? @getimagesizefromstring($data) : false;
+	public function saveImage(string $kind, string $data): void {
+		$source = self::decode($kind, $data);
+		if ($kind === 'logo') {
+			$this->write('logo.png', $this->shrink($source));
+		} else {
+			foreach (self::ICONS as $name => $edge) {
+				$this->write($name, $this->render($source, $edge, !str_starts_with($name, 'icon-')));
+			}
+		}
+		// Browsers keep the files for a week, so every change needs a new address.
+		$version = (int)$this->config->getAppValueString(self::VERSIONS[$kind]);
+		$this->config->setAppValueString(self::VERSIONS[$kind], (string)max(time(), $version + 1));
+	}
+
+	/** @throws InvalidArgumentException */
+	private static function decode(string $kind, string $data): \GdImage {
+		// The size is read from the header first, so a small file cannot fill the memory.
+		$size = isset(self::IMAGES[$kind]) && strlen($data) <= self::MAX_BYTES ? @getimagesizefromstring($data) : false;
 		if ($size === false || $size[2] !== IMAGETYPE_PNG
 			|| $size[0] > self::MAX_PIXELS || $size[1] > self::MAX_PIXELS || $size[0] < 64 || $size[1] < 64) {
-			throw new InvalidArgumentException('logo');
+			throw new InvalidArgumentException($kind);
 		}
 		$source = @imagecreatefromstring($data);
 		if ($source === false) {
-			throw new InvalidArgumentException('logo');
+			throw new InvalidArgumentException($kind);
 		}
+		return $source;
+	}
+
+	private function write(string $name, string $png): void {
 		try {
 			$folder = $this->appData->getFolder('branding');
 		} catch (NotFoundException) {
 			$folder = $this->appData->newFolder('branding');
 		}
-		foreach (self::ICONS as $name => $edge) {
-			$png = $this->render($source, $edge, !str_starts_with($name, 'icon-'));
-			if ($folder->fileExists($name)) {
-				$folder->getFile($name)->putContent($png);
-			} else {
-				$folder->newFile($name, $png);
-			}
+		if ($folder->fileExists($name)) {
+			$folder->getFile($name)->putContent($png);
+		} else {
+			$folder->newFile($name, $png);
 		}
-		$this->config->setAppValueString('logoVersion', (string)time());
 	}
 
-	public function deleteLogo(): void {
-		try {
-			$this->appData->getFolder('branding')->delete();
-		} catch (NotFoundException) {
-			// There was none.
+	public function deleteImage(string $kind): void {
+		foreach ($kind === 'logo' ? ['logo.png'] : array_keys(self::ICONS) as $name) {
+			try {
+				$this->appData->getFolder('branding')->getFile($name)->delete();
+			} catch (NotFoundException) {
+				// There was none.
+			}
 		}
-		$this->config->deleteAppValue('logoVersion');
+		$this->config->deleteAppValue(self::VERSIONS[$kind]);
 	}
 
 	public function reset(): void {
-		$this->deleteLogo();
+		foreach (array_keys(self::IMAGES) as $kind) {
+			$this->deleteImage($kind);
+		}
 		foreach (array_keys(self::DEFAULTS) as $key) {
 			$this->config->deleteAppValue($key);
 		}
 	}
 
-	public function logo(string $name): ?ISimpleFile {
-		if (!isset(self::ICONS[$name]) || !$this->hasLogo()) {
+	public function file(string $name): ?ISimpleFile {
+		$kind = $name === 'logo.png' ? 'logo' : 'icon';
+		if (($kind === 'icon' && !isset(self::ICONS[$name])) || !$this->has($kind)) {
 			return null;
 		}
 		try {
@@ -146,18 +204,88 @@ class Branding {
 		}
 	}
 
-	public function hasLogo(): bool {
-		return $this->config->getAppValueString('logoVersion') !== '';
+	private function image(string $kind): ?string {
+		return $this->file(self::IMAGES[$kind])?->getContent();
 	}
 
+	public function has(string $kind): bool {
+		return $this->config->getAppValueString(self::VERSIONS[$kind]) !== '';
+	}
+
+	/** Without an own logo the app shows its icon. */
 	public function iconUrl(string $name): string {
-		if (!$this->hasLogo()) {
+		if ($name === 'logo.png' && !$this->has('logo')) {
+			$name = 'icon-192.png';
+		}
+		$kind = $name === 'logo.png' ? 'logo' : 'icon';
+		if (!$this->has($kind)) {
 			return $this->urlGenerator->linkTo(Application::APP_ID, 'web/icons/' . $name);
 		}
 		return $this->urlGenerator->linkToRoute('nemux_talk.pwa.icon', [
 			'name' => $name,
-			'v' => $this->config->getAppValueString('logoVersion'),
+			'v' => $this->config->getAppValueString(self::VERSIONS[$kind]),
 		]);
+	}
+
+	// --- export and import, see docs/branding/import-export.md
+
+	/** @return array{format: string, version: int, values: array<string, string>, images: array<string, string>} */
+	public function export(): array {
+		$images = [];
+		foreach (array_keys(self::IMAGES) as $kind) {
+			$image = $this->image($kind);
+			if ($image !== null) {
+				$images[$kind] = base64_encode($image);
+			}
+		}
+		return [
+			'format' => self::FORMAT,
+			'version' => self::FORMAT_VERSION,
+			'values' => $this->values(),
+			'images' => $images,
+		];
+	}
+
+	/**
+	 * Replaces the whole branding. Everything is checked before anything is changed.
+	 *
+	 * @throws InvalidArgumentException with the name of what is not valid
+	 */
+	public function import(string $json): void {
+		$data = strlen($json) <= 3 * self::MAX_BYTES ? json_decode($json, true, 4) : null;
+		if (!is_array($data) || ($data['format'] ?? null) !== self::FORMAT || ($data['version'] ?? null) !== self::FORMAT_VERSION
+			|| array_diff(array_keys($data), ['format', 'version', 'values', 'images']) !== []
+			|| !is_array($data['values'] ?? null) || !is_array($data['images'] ?? null)) {
+			throw new InvalidArgumentException('file');
+		}
+		$values = self::check($data['values']);
+		$images = [];
+		foreach ($data['images'] as $kind => $encoded) {
+			$image = is_string($encoded) ? base64_decode($encoded, true) : false;
+			if ($image === false) {
+				throw new InvalidArgumentException((string)$kind);
+			}
+			self::decode((string)$kind, $image);
+			$images[(string)$kind] = $image;
+		}
+		$this->reset();
+		$this->save($values);
+		foreach ($images as $kind => $image) {
+			$this->saveImage($kind, $image);
+		}
+	}
+
+	// --- drawing
+
+	private function shrink(\GdImage $source): string {
+		$scale = min(1, self::LOGO_EDGE / max(imagesx($source), imagesy($source)));
+		$width = max(1, (int)round(imagesx($source) * $scale));
+		$height = max(1, (int)round(imagesy($source) * $scale));
+		$target = imagecreatetruecolor($width, $height);
+		imagealphablending($target, false);
+		imagesavealpha($target, true);
+		imagecopyresampled($target, $source, 0, 0, 0, 0, $width, $height, imagesx($source), imagesy($source));
+		return self::png($target);
 	}
 
 	/** @param bool $padded opaque and with a safe zone, for icons the system crops */
@@ -176,8 +304,12 @@ class Branding {
 		$height = max(1, (int)round(imagesy($source) * $scale));
 		imagecopyresampled($target, $source, intdiv($edge - $width, 2), intdiv($edge - $height, 2), 0, 0,
 			$width, $height, imagesx($source), imagesy($source));
+		return self::png($target);
+	}
+
+	private static function png(\GdImage $image): string {
 		ob_start();
-		imagepng($target);
+		imagepng($image);
 		return (string)ob_get_clean();
 	}
 }

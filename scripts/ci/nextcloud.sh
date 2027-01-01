@@ -3,7 +3,8 @@
 # only: it uses the network of the host, test passwords, and switches off rate limits.
 #
 #   scripts/ci/nextcloud.sh up [build/nemux_talk.tar.gz]   Nextcloud, Talk, test users, the app
-#     With NEMUX_FPM=1 it runs on PHP-FPM and Nginx instead of Apache with mod_php.
+#     With NEMUX_FPM=1 it runs on PHP-FPM and Nginx instead of Apache with mod_php,
+#     with NEMUX_DB=mysql on MySQL 8.0 instead of PostgreSQL.
 #   scripts/ci/nextcloud.sh hpb                            signaling server and Janus
 #   scripts/ci/nextcloud.sh turn                           TURN server
 #   scripts/ci/nextcloud.sh folder                         move Nextcloud to /cloud, without pretty URLs
@@ -20,6 +21,17 @@ PASSWORD=nemux-test-password-1
 SECRET=nemux-test-secret-0123456789abcdef
 
 occ() { docker exec -u www-data nemux-nextcloud php occ --no-interaction "$@"; }
+
+database() {
+  if [ "${NEMUX_DB:-}" = mysql ]; then
+    docker run -d --name nemux-database --network host -e MYSQL_DATABASE=nextcloud -e MYSQL_USER=nextcloud \
+      -e MYSQL_PASSWORD=$PASSWORD -e MYSQL_RANDOM_ROOT_PASSWORD=1 --tmpfs /var/lib/mysql "mysql:${MYSQL_VERSION:-8.0}" \
+      --transaction-isolation=READ-COMMITTED --skip-log-bin --innodb-flush-log-at-trx-commit=0 >/dev/null
+  else
+    docker run -d --name nemux-database --network host -e POSTGRES_USER=nextcloud -e POSTGRES_PASSWORD=$PASSWORD \
+      --tmpfs /var/lib/postgresql postgres:17-alpine -c fsync=off >/dev/null
+  fi
+}
 
 wait_for() {
   for _ in $(seq 90); do
@@ -40,8 +52,7 @@ install_app() {
 
 up() {
   mkdir -p "$WORK"
-  docker run -d --name nemux-database --network host -e POSTGRES_USER=nextcloud -e POSTGRES_PASSWORD=$PASSWORD \
-    --tmpfs /var/lib/postgresql postgres:17-alpine -c fsync=off >/dev/null &
+  database &
   curl -fsSL --retry 3 -o "$WORK/spreed.tar.gz" \
     "https://github.com/nextcloud-releases/spreed/releases/download/v$TALK_VERSION/spreed-v$TALK_VERSION.tar.gz" &
   # The receiver of the push tests needs HTTPS, and Nextcloud has to trust it.
@@ -49,9 +60,15 @@ up() {
     -keyout "$WORK/push.key" -out "$WORK/push.crt" 2>/dev/null
   docker pull -q "$NEXTCLOUD_IMAGE" >/dev/null
   wait
-  wait_for nemux-database docker exec nemux-database pg_isready -h localhost -U nextcloud
+  local db=(-e POSTGRES_HOST=localhost -e POSTGRES_DB=nextcloud -e POSTGRES_USER=nextcloud -e POSTGRES_PASSWORD=$PASSWORD)
+  local ready=(pg_isready -h localhost -U nextcloud)
+  if [ "${NEMUX_DB:-}" = mysql ]; then
+    db=(-e MYSQL_HOST=127.0.0.1 -e MYSQL_DATABASE=nextcloud -e MYSQL_USER=nextcloud -e MYSQL_PASSWORD=$PASSWORD)
+    ready=(mysql -h 127.0.0.1 -u nextcloud "-p$PASSWORD" nextcloud -e 'SELECT 1')
+  fi
+  wait_for nemux-database docker exec nemux-database "${ready[@]}"
   docker run -d --name nemux-nextcloud --network host -v nemux-html:/var/www/html \
-    -e POSTGRES_HOST=localhost -e POSTGRES_DB=nextcloud -e POSTGRES_USER=nextcloud -e POSTGRES_PASSWORD=$PASSWORD \
+    "${db[@]}" \
     -e NEXTCLOUD_ADMIN_USER=admin -e NEXTCLOUD_ADMIN_PASSWORD=$PASSWORD -e NEXTCLOUD_TRUSTED_DOMAINS=localhost \
     "$NEXTCLOUD_IMAGE" >/dev/null
   if [ -n "${NEMUX_FPM:-}" ]; then

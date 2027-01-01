@@ -9,9 +9,11 @@ declare(strict_types=1);
 
 namespace OCA\NemuxTalk\Command;
 
+use OCA\NemuxTalk\Push\Stats;
 use OCA\NemuxTalk\Push\Store;
 use OCA\NemuxTalk\Push\Vapid;
 use OCA\NemuxTalk\Service\Branding;
+use OCA\NemuxTalk\Service\Features;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
@@ -21,6 +23,8 @@ class Purge extends Command {
 		private Vapid $vapid,
 		private Store $store,
 		private Branding $branding,
+		private Stats $stats,
+		private Features $features,
 	) {
 		parent::__construct();
 	}
@@ -36,6 +40,8 @@ class Purge extends Command {
 		$this->store->clear();
 		$this->vapid->delete();
 		$this->branding->reset();
+		$this->stats->clear();
+		$this->features->reset();
 		$output->writeln('The data of Nemux Talk was deleted.');
 		return self::SUCCESS;
 	}

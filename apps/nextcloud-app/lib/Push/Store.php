@@ -168,6 +168,52 @@ class Store {
 		return count($this->select(self::SUBSCRIPTIONS, ['uid' => $uid]));
 	}
 
+	/** @return array{devices: int, unconfirmed: int, users: int, queued: int, overdue: int} */
+	public function counts(): array {
+		$query = $this->db->getQueryBuilder();
+		$query->select('active')
+			->selectAlias($query->func()->count('id'), 'devices')
+			->from(self::SUBSCRIPTIONS)
+			->groupBy('active');
+		$result = $query->executeQuery();
+		$devices = [0, 0];
+		while ($row = $result->fetch()) {
+			$devices[(int)$row['active']] = (int)$row['devices'];
+		}
+		$result->closeCursor();
+		$query = $this->db->getQueryBuilder();
+		$query->selectAlias($query->createFunction('COUNT(DISTINCT ' . $query->getColumnName('uid') . ')'), 'users')
+			->from(self::SUBSCRIPTIONS)
+			->where($query->expr()->eq('active', $query->createNamedParameter(1, IQueryBuilder::PARAM_INT)));
+		$result = $query->executeQuery();
+		$users = (int)$result->fetchOne();
+		$result->closeCursor();
+		return [
+			'devices' => $devices[1],
+			'unconfirmed' => $devices[0],
+			'users' => $users,
+			'queued' => $this->countQueue(PHP_INT_MAX),
+			// A working background job leaves nothing waiting for this long.
+			'overdue' => $this->countQueue($this->time->getTime() - 900),
+		];
+	}
+
+	private function countQueue(int $due): int {
+		$query = $this->db->getQueryBuilder();
+		$query->select($query->func()->count('id'))
+			->from(self::QUEUE)
+			->where($query->expr()->lt('next_at', $query->createNamedParameter($due, IQueryBuilder::PARAM_INT)));
+		$result = $query->executeQuery();
+		$count = (int)$result->fetchOne();
+		$result->closeCursor();
+		return $count;
+	}
+
+	/** @return list<Subscription> active subscriptions of one person */
+	public function devicesOf(string $uid): array {
+		return $this->forUsers([$uid])[$uid] ?? [];
+	}
+
 	private function limitDevices(string $uid): void {
 		$rows = $this->select(self::SUBSCRIPTIONS, ['uid' => $uid]);
 		usort($rows, static fn (array $a, array $b): int => [(int)$b['seen'], (int)$b['id']] <=> [(int)$a['seen'], (int)$a['id']]);

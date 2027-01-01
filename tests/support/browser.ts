@@ -25,6 +25,7 @@ export async function watchCalls(context: BrowserContext, relayOnly = false): Pr
   await context.addInitScript((relay) => {
     const all: RTCPeerConnection[] = []
     const meters = new Map<string, { track: MediaStreamTrack; analyser: AnalyserNode }>()
+    const energies = new Map<RTCPeerConnection, { energy: number; duration: number }>()
     let audio: AudioContext | null = null
     const Original = window.RTCPeerConnection
     window.RTCPeerConnection = class extends Original {
@@ -95,6 +96,14 @@ export async function watchCalls(context: BrowserContext, relayOnly = false): Pr
           const report = await connection.getStats()
           report.forEach((item) => {
             if (item.type === 'inbound-rtp' && item.kind === 'audio') {
+              const now = { energy: item.totalAudioEnergy ?? 0, duration: item.totalSamplesDuration ?? 0 }
+              const before = energies.get(connection) ?? now
+              energies.set(connection, now)
+              const duration = now.duration - before.duration
+              // Firefox does not run an AudioContext on a machine without a sound card. The
+              // energy of the decoded samples gives the same loudness, only over more time.
+              if (audio?.state !== 'running' && duration > 0)
+                total.level = Math.max(total.level, Math.sqrt((now.energy - before.energy) / duration))
               total.audio += item.packetsReceived
               total.energy += item.totalAudioEnergy ?? 0
             }

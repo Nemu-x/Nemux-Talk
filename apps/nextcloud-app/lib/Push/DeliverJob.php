@@ -20,6 +20,7 @@ class DeliverJob extends TimedJob {
 		private Delivery $delivery,
 		private Store $store,
 		private PushConfig $config,
+		private Stats $stats,
 	) {
 		parent::__construct($time);
 		$this->setInterval(30);
@@ -28,6 +29,7 @@ class DeliverJob extends TimedJob {
 	#[\Override]
 	protected function run($argument): void {
 		$this->store->cleanUp();
+		$this->stats->jobRan();
 		if ($this->config->enabled()) {
 			$this->delivery->sendQueued(microtime(true) + self::SECONDS);
 		}

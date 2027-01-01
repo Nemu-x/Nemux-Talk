@@ -1,3 +1,4 @@
+import { BRAND_THEMES, type BrandTheme } from '@nemux/auth'
 import type { DevicePreferences } from '@nemux/call-engine'
 import { savePreferences } from '@nemux/notifications'
 import { defineStore } from 'pinia'
@@ -9,7 +10,8 @@ import { defaultSounds, RINGTONES, SOUNDS, type SoundSettings } from '../lib/sou
 const KEY = 'nemux-talk:settings'
 
 const defaults = {
-  theme: 'system' as 'system' | 'light' | 'dark' | 'amoled',
+  /** "default" is the theme that the administrator has chosen. */
+  theme: 'default' as 'default' | BrandTheme,
   accent: '',
   fontSize: 15,
   compact: false,
@@ -35,7 +37,7 @@ export function readSettings(raw: string | null): Settings {
   } catch {
     // Unreadable settings are replaced by the defaults.
   }
-  if (!['system', 'light', 'dark', 'amoled'].includes(result.theme)) result.theme = 'system'
+  if (!(BRAND_THEMES as readonly string[]).includes(result.theme)) result.theme = 'default'
   if (!/^(#[0-9a-f]{6})?$/i.test(result.accent)) result.accent = ''
   const sounds: Partial<SoundSettings> = result.sounds ?? {}
   const volume = Number(sounds.volume ?? defaultSounds.volume)
@@ -49,25 +51,52 @@ export function readSettings(raw: string | null): Settings {
   return result
 }
 
-/** Black or white, whichever is easier to read on the given colour (WCAG luminance). */
-export function readableOn(color: string): string {
-  const [r, g, b] = [1, 3, 5].map((i) => {
-    const value = parseInt(color.slice(i, i + 2), 16) / 255
+const channels = (color: string) => [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16))
+
+/** Relative luminance of WCAG, 0 for black and 1 for white. */
+function luminance(color: string): number {
+  const [r, g, b] = channels(color).map((channel) => {
+    const value = channel / 255
     return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4
   }) as [number, number, number]
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.3 ? '#000000' : '#ffffff'
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b
 }
+export function contrast(one: string, two: string): number {
+  const [light, dark] = [luminance(one), luminance(two)].sort((a, b) => b - a) as [number, number]
+  return (light + 0.05) / (dark + 0.05)
+}
+
+/** Text on the given colour. White is preferred as long as it reaches 4.2:1. */
+export const readableOn = (color: string): string =>
+  contrast('#ffffff', color) >= 4.2 ? '#ffffff' : '#000000'
+
+/** The same colour, but dark or light enough for text on this background. */
+export function readableText(color: string, background: string): string {
+  const target = luminance(background) > 0.5 ? 0 : 255
+  for (let share = 0; share < 1; share += 0.1) {
+    const mixed = channels(color).map((value) => Math.round(value + (target - value) * share))
+    const result = `#${mixed.map((value) => value.toString(16).padStart(2, '0')).join('')}`
+    if (contrast(result, background) >= 4.5) return result
+  }
+  return target ? '#ffffff' : '#000000'
+}
+/** --surface-2 and --surface in styles.css, where links are. */
+const BACKGROUNDS = { light: '#f4f6fb', dark: '#1a2233', amoled: '#0e1119' }
 
 export const useSettings = defineStore('settings', () => {
   const values = reactive(readSettings(localStorage.getItem(KEY)))
   const brandColor = ref('#2f6bff')
+  const brandTheme = ref<BrandTheme>('system')
+  /** The administrator can decide that everybody sees the theme of the organisation. */
+  const enforced = ref(false)
   const media = matchMedia('(prefers-color-scheme: dark)')
   const systemDark = ref(media.matches)
   media.addEventListener('change', (event) => (systemDark.value = event.matches))
 
-  const resolvedTheme = computed(() =>
-    values.theme === 'system' ? (systemDark.value ? 'dark' : 'light') : values.theme,
-  )
+  const resolvedTheme = computed(() => {
+    const theme = enforced.value || values.theme === 'default' ? brandTheme.value : values.theme
+    return theme === 'system' ? (systemDark.value ? 'dark' : 'light') : theme
+  })
   const dark = computed(() => resolvedTheme.value !== 'light')
 
   watch(values, () => localStorage.setItem(KEY, JSON.stringify(values)))
@@ -77,7 +106,7 @@ export const useSettings = defineStore('settings', () => {
   })
   watchEffect(() => {
     const root = document.documentElement
-    const accent = values.accent || brandColor.value
+    const accent = (!enforced.value && values.accent) || brandColor.value
     root.dataset.theme = resolvedTheme.value
     root.dataset.density = values.compact ? 'compact' : 'normal'
     root.dataset.motion = values.reducedMotion ? 'reduced' : 'full'
@@ -85,6 +114,7 @@ export const useSettings = defineStore('settings', () => {
     root.dir = direction.value
     root.style.setProperty('--accent', accent)
     root.style.setProperty('--on-accent', readableOn(accent))
+    root.style.setProperty('--link', readableText(accent, BACKGROUNDS[resolvedTheme.value]))
     root.style.setProperty('--font-size', `${values.fontSize}px`)
   })
   watch(locale, (value) => void savePreferences({ locale: value }).catch(() => undefined), {
@@ -95,5 +125,5 @@ export const useSettings = defineStore('settings', () => {
     Object.assign(values, structuredClone(defaults))
     localStorage.removeItem(KEY)
   }
-  return { values, brandColor, dark, resolvedTheme, reset }
+  return { values, brandColor, brandTheme, enforced, dark, resolvedTheme, reset }
 })

@@ -1,3 +1,6 @@
+export const BRAND_THEMES = ['system', 'light', 'dark', 'amoled'] as const
+export type BrandTheme = (typeof BRAND_THEMES)[number]
+
 /**
  * Session bootstrap. Nemux Talk never sees a password: it runs on the same origin as
  * Nextcloud and uses the cookie session that Nextcloud's own login page created.
@@ -6,8 +9,14 @@ export interface Branding {
   name: string
   organisation: string
   primaryColor: string
+  /** Used until somebody chooses another one. */
+  theme: BrandTheme
+  welcomeTitle: string
+  welcomeText: string
+  footer: string
   supportUrl: string
   privacyUrl: string
+  legalUrl: string
   logoUrl: string
 }
 
@@ -41,8 +50,13 @@ export const defaultBranding: Branding = {
   name: 'Nemux Talk',
   organisation: '',
   primaryColor: '#2f6bff',
+  theme: 'system',
+  welcomeTitle: '',
+  welcomeText: '',
+  footer: '',
   supportUrl: '',
   privacyUrl: '',
+  legalUrl: '',
   logoUrl: '',
 }
 
@@ -69,8 +83,8 @@ export function parseConfig(raw: unknown, fallbackBase: string): AppConfig {
     string,
     unknown
   >
-  const text = (value: unknown, fallback: string) =>
-    typeof value === 'string' && value.trim() !== '' ? value.trim().slice(0, 64) : fallback
+  const text = (value: unknown, fallback = '', length = 64) =>
+    typeof value === 'string' && value.trim() !== '' ? value.trim().slice(0, length) : fallback
   const path = (value: unknown, fallback: string) =>
     typeof value === 'string' && /^(\/(?!\/)[^\\?#]*)?$/.test(value) ? value : fallback
   const base = path(input.appBase, fallbackBase) || fallbackBase
@@ -85,10 +99,15 @@ export function parseConfig(raw: unknown, fallbackBase: string): AppConfig {
     ) as Features,
     branding: {
       name: text(brand.name, defaultBranding.name),
-      organisation: text(brand.organisation, ''),
+      organisation: text(brand.organisation),
       primaryColor: COLOR.test(color) ? color : defaultBranding.primaryColor,
+      theme: BRAND_THEMES.find((name) => name === brand.theme) ?? defaultBranding.theme,
+      welcomeTitle: text(brand.welcomeTitle),
+      welcomeText: text(brand.welcomeText, '', 500),
+      footer: text(brand.footer, '', 200),
       supportUrl: httpsUrl(brand.supportUrl),
       privacyUrl: httpsUrl(brand.privacyUrl),
+      legalUrl: httpsUrl(brand.legalUrl),
       logoUrl: path(brand.logoUrl, ''),
     },
   }

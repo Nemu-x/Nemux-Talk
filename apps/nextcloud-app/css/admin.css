@@ -1,16 +1,140 @@
-#nemux-talk-admin form {
+#nemux-talk-admin nav a {
+  margin-inline-end: 16px;
+  text-decoration: underline;
+}
+#nemux-talk-admin [role='status'] {
+  min-height: 1.5em;
+  margin-top: 8px;
+  font-weight: bold;
+}
+#nemux-talk-admin .columns {
   display: grid;
-  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  gap: 24px 48px;
+  max-width: 1100px;
+}
+#nemux-talk-admin dl {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 4px 16px;
+  align-content: start;
   max-width: 560px;
+  margin-bottom: 12px;
 }
-#nemux-talk-admin label {
+#nemux-talk-admin dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+#nemux-talk-admin dd[data-state='ok']::before {
+  content: '✓ ';
+}
+#nemux-talk-admin dd[data-state='problem'] {
+  color: var(--color-text-error, var(--color-error-text));
+  font-weight: bold;
+}
+#nemux-talk-admin dd[data-state='problem']::before {
+  content: '⚠ ';
+}
+#nemux-talk-admin fieldset {
+  margin-bottom: 20px;
+}
+#nemux-talk-admin legend,
+#nemux-talk-admin h3 {
+  margin-top: 8px;
+  font-weight: bold;
+}
+#nemux-talk-admin fieldset label {
+  display: block;
+  margin-top: 8px;
+}
+#nemux-talk-admin .field {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+#nemux-talk-admin .field > :first-child:not([type='color']) {
+  flex: 1;
+  min-width: 0;
+}
+#nemux-talk-admin .previews {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  align-items: flex-start;
+}
+#nemux-talk-admin .preview {
+  --surface: #ffffff;
+  --text: #16181d;
+  --bubble: #eef0f4;
+  width: 190px;
+  padding: 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 20px;
+  background: var(--surface);
+  color: var(--text);
+}
+#nemux-talk-admin .preview[data-theme='dark'] {
+  --surface: #12161f;
+  --text: #eef1f7;
+  --bubble: #222938;
+}
+#nemux-talk-admin .preview .bar {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+#nemux-talk-admin .preview img {
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+}
+#nemux-talk-admin .preview b,
+#nemux-talk-admin .preview span {
+  overflow-wrap: anywhere;
+}
+#nemux-talk-admin .preview .bubble {
+  width: fit-content;
+  margin: 6px 0;
+  padding: 6px 10px;
+  border-radius: 12px;
+  background: var(--bubble);
+}
+#nemux-talk-admin .preview .own {
+  margin-inline-start: auto;
+  background: color-mix(in srgb, var(--accent) 25%, var(--surface));
+}
+#nemux-talk-admin .preview .welcome {
   display: grid;
-  gap: 4px;
+  margin: 8px 0;
+  font-size: 12px;
+  text-align: center;
+  white-space: pre-line;
 }
-#nemux-talk-admin input[type='text'],
-#nemux-talk-admin input[type='url'] {
-  width: 100%;
+#nemux-talk-admin .preview .button {
+  display: block;
+  padding: 6px;
+  border-radius: 12px;
+  background: var(--accent);
+  color: var(--on-accent);
+  text-align: center;
 }
-#nemux-talk-admin button {
-  justify-self: start;
+#nemux-talk-admin figcaption {
+  margin-top: 8px;
+  text-align: center;
+}
+#nemux-talk-admin .preview figcaption {
+  opacity: 0.7;
+}
+#nemux-talk-admin .home {
+  width: 84px;
+  padding: 10px;
+  border-radius: 16px;
+  background: var(--splash);
+  color: #ffffff;
+}
+#nemux-talk-admin .home img {
+  width: 64px;
+  height: 64px;
+  border-radius: 14px;
 }

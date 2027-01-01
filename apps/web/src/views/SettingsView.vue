@@ -7,6 +7,7 @@ import AvatarImage from '../components/AvatarImage.vue'
 import { formatDateTime, languages, t } from '../i18n'
 import { type Report, report } from '../lib/diagnostics'
 import { errorText } from '../lib/errors'
+import { openOutside, outsideLinks } from '../lib/outside'
 import { services } from '../lib/services'
 import { useCall } from '../stores/call'
 import { usePush } from '../stores/push'
@@ -268,19 +269,30 @@ const isOn = (event: Event) => (event.target as HTMLInputElement).checked
         <button class="btn danger" data-testid="logout" @click="logout">{{ t('settings.logout') }}</button>
         <button class="btn" @click="logout">{{ t('settings.switchAccount') }}</button>
       </div>
+      <p class="links">
+        <a
+          v-for="item in outsideLinks()"
+          :key="item.name"
+          :href="item.href"
+          :data-testid="`open-${item.name}`"
+          @click="openOutside($event, item.href)"
+          >{{ t(`settings.open.${item.name}`) }}</a
+        >
+      </p>
     </section>
 
     <section id="appearance">
       <h2>{{ t('settings.appearance') }}</h2>
-      <label class="option"
+      <p v-if="settings.enforced" class="muted">{{ t('settings.theme.enforced') }}</p>
+      <label v-if="!settings.enforced" class="option"
         ><span>{{ t('settings.theme') }}</span>
         <select v-model="settings.values.theme" class="field" data-testid="theme">
-          <option v-for="name in ['system', 'light', 'dark', 'amoled']" :key="name" :value="name">
+          <option v-for="name in ['default', 'system', 'light', 'dark', 'amoled']" :key="name" :value="name">
             {{ t(`settings.theme.${name}`) }}
           </option>
         </select>
       </label>
-      <label class="option"
+      <label v-if="!settings.enforced" class="option"
         ><span>{{ t('settings.accent') }}</span>
         <input
           type="color"
@@ -586,7 +598,15 @@ const isOn = (event: Event) => (event.target as HTMLInputElement).checked
           rel="noopener noreferrer"
           >{{ t('settings.privacyPolicy') }}</a
         >
+        <a
+          v-if="config.branding.legalUrl"
+          :href="config.branding.legalUrl"
+          target="_blank"
+          rel="noopener noreferrer"
+          >{{ t('settings.legal') }}</a
+        >
       </p>
+      <p v-if="config.branding.footer" class="small">{{ config.branding.footer }}</p>
       <p class="small muted">{{ t('settings.independent') }}</p>
     </section>
   </div>

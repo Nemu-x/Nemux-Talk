@@ -40,6 +40,14 @@ for (const key of english) {
     problems.push(`en.json: "${key}" is not used`)
 }
 
+// The page of the administrator is translated by Nextcloud, with the English text as the key.
+const app = new URL('../apps/nextcloud-app/', import.meta.url)
+const template = readFileSync(new URL('templates/admin.php', app), 'utf8')
+const russian = JSON.parse(readFileSync(new URL('l10n/ru.json', app), 'utf8')).translations
+const texts = new Set([...template.matchAll(/->t\('([^']+)'/g)].map(([, text]) => text))
+for (const text of texts) if (!russian[text]) problems.push(`l10n/ru.json: "${text}" is missing`)
+for (const text of Object.keys(russian)) if (!texts.has(text)) problems.push(`l10n/ru.json: "${text}" is not used`)
+
 if (problems.length > 0) {
   console.error(problems.join('\n'))
   process.exit(1)

@@ -11,6 +11,7 @@ namespace OCA\NemuxTalk\Controller;
 
 use OCA\NemuxTalk\AppInfo\Application;
 use OCA\NemuxTalk\Service\Branding;
+use OCA\NemuxTalk\Service\Features;
 use OCP\AppFramework\Controller;
 use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\Attribute\FrontpageRoute;
@@ -18,6 +19,7 @@ use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 use OCP\AppFramework\Http\Attribute\NoCSRFRequired;
 use OCP\AppFramework\Http\Attribute\OpenAPI;
 use OCP\AppFramework\Http\ContentSecurityPolicy;
+use OCP\AppFramework\Http\FeaturePolicy;
 use OCP\AppFramework\Http\RedirectResponse;
 use OCP\AppFramework\Http\Response;
 use OCP\AppFramework\Http\TemplateResponse;
@@ -32,6 +34,7 @@ class PageController extends Controller {
 		private IURLGenerator $urlGenerator,
 		private IConfig $config,
 		private Branding $branding,
+		private Features $features,
 	) {
 		parent::__construct(Application::APP_ID, $request);
 	}
@@ -73,7 +76,8 @@ class PageController extends Controller {
 				'nextcloudRoot' => $this->urlGenerator->getWebroot(),
 				'appBase' => $base,
 				'frontController' => $this->frontController(),
-				'branding' => $brand + ['logoUrl' => $this->branding->iconUrl('icon-192.png')],
+				'branding' => $brand + ['logoUrl' => $this->branding->iconUrl('logo.png')],
+				'features' => $this->features->values(),
 			], JSON_THROW_ON_ERROR),
 		], TemplateResponse::RENDER_AS_BLANK);
 
@@ -81,6 +85,10 @@ class PageController extends Controller {
 		$policy->addAllowedWorkerSrcDomain("'self'");
 		$policy->addAllowedMediaDomain('blob:');
 		$response->setContentSecurityPolicy($policy);
+		$devices = new FeaturePolicy();
+		$devices->addAllowedCameraDomain("'self'");
+		$devices->addAllowedMicrophoneDomain("'self'");
+		$response->setFeaturePolicy($devices);
 		return $response;
 	}
 

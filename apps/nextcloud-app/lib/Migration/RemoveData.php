@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace OCA\NemuxTalk\Migration;
 
+use OCA\NemuxTalk\Push\Stats;
 use OCA\NemuxTalk\Push\Store;
 use OCA\NemuxTalk\Push\Vapid;
 use OCP\Migration\IOutput;
@@ -23,6 +24,7 @@ class RemoveData implements IRepairStep {
 	public function __construct(
 		private Store $store,
 		private Vapid $vapid,
+		private Stats $stats,
 	) {
 	}
 
@@ -35,5 +37,6 @@ class RemoveData implements IRepairStep {
 	public function run(IOutput $output): void {
 		$this->store->clear();
 		$this->vapid->delete();
+		$this->stats->clear();
 	}
 }

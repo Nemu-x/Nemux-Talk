@@ -22,6 +22,11 @@ const rules = [
       /\b[\w.+-]+@(?!example\.(?:com|org)|users\.noreply\.github\.com|[\w.-]*\.example\b)[a-z0-9-]+\.[a-z]{2,}(?![\w./-]*[:@])\b/i,
     why: 'e-mail address; use example.com',
   },
+  {
+    where: (file) => file.startsWith('apps/nextcloud-app/') && file.endsWith('.php'),
+    pattern: /\bOC(?:\\|::|_[A-Z])/,
+    why: 'private API of Nextcloud, the App Store allows only OCP',
+  },
   { where: code, pattern: /getRegistrations\s*\(/, why: 'lists the service workers of other apps' },
   { where: code, pattern: /scope:\s*(['"`])\/\1/, why: 'service worker for the whole server' },
   { where: code, pattern: /MutationObserver/, why: 'observes a document it may not own' },

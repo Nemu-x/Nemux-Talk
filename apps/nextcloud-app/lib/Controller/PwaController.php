@@ -55,11 +55,11 @@ class PwaController extends Controller {
 		$manifest = [
 			'id' => $base,
 			'name' => $brand['name'],
-			'short_name' => $brand['name'],
+			'short_name' => $brand['shortName'] !== '' ? $brand['shortName'] : $brand['name'],
 			'start_url' => $base . 'app/chats',
 			'scope' => $base,
 			'display' => 'standalone',
-			'background_color' => '#0b0f18',
+			'background_color' => $brand['backgroundColor'],
 			'theme_color' => $brand['primaryColor'],
 			'icons' => [
 				$icon('icon-192.png', 192, 'any'),
@@ -109,7 +109,7 @@ class PwaController extends Controller {
 	#[FrontpageRoute(verb: 'GET', url: '/icons/{name}', requirements: ['name' => '[a-z0-9-]+\.png'])]
 	public function icon(string $name): Response {
 		$this->startNoSession();
-		$file = $this->branding->logo($name);
+		$file = $this->branding->file($name);
 		if ($file === null) {
 			return new NotFoundResponse();
 		}

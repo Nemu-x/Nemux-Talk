@@ -22,8 +22,11 @@ jobs:
         include:
           - { name: integration, suite: integration }
           - { name: integration on PHP-FPM, suite: integration, fpm: '1' }
+          - { name: integration on MySQL, suite: integration, db: mysql }
           - { name: lifecycle, suite: lifecycle }
+          - { name: lifecycle on MySQL, suite: lifecycle, db: mysql }
     env:
+      NEMUX_DB: ${{ matrix.db }}
       NEMUX_FPM: ${{ matrix.fpm }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

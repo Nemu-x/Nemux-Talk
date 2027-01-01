@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { APP, signIn } from '../support/browser'
-import { Client } from '../support/nextcloud'
+import { Client, ROOT } from '../support/nextcloud'
 
 /** Runs in every browser engine and in phone sizes. */
 let bob: Client
@@ -103,4 +103,41 @@ test('signs out and forgets what it stored', async ({ page }) => {
   expect(left).toEqual([])
   await page.goto(`${APP}app/chats`)
   await expect(page.locator('#user')).toBeVisible()
+})
+
+test('the administrator sees the state and changes the branding', async ({ page }, { project }) => {
+  test.skip(project.name !== 'chromium' || Boolean(process.env.NEMUX_APP), 'one browser is enough')
+  await signIn(page, 'admin')
+  await page.goto(`${ROOT}/index.php/settings/admin/nemux_talk`)
+  const admin = page.locator('#nemux-talk-admin')
+  await expect(admin.locator('[data-report=checks] dd').first()).toHaveAttribute('data-state', 'ok')
+  await expect(admin.locator('[data-report=versions]')).toContainText('34.')
+
+  await admin.locator('[name=name]').fill('Example Chat')
+  await admin.locator('[name=primaryColor]').fill('#ffe600')
+  await expect(admin.locator('.preview b').first()).toHaveText('Example Chat')
+  await expect(admin.locator('.preview .button').first()).toHaveCSS('color', 'rgb(0, 0, 0)')
+  await page.screenshot({ path: 'build/screenshots/admin.png', fullPage: true })
+  await admin.locator('button[type=submit]').click()
+  await expect(admin.locator('[role=status]')).toHaveText('Saved')
+  await admin.locator('[data-action=connections]').click()
+  await expect(admin.locator('[data-report=connections] dt')).toHaveCount(3, { timeout: 20_000 })
+
+  await page.goto(`${APP}app/chats`)
+  await expect(page).toHaveTitle(/Example Chat/)
+  await page.goto(`${ROOT}/index.php/settings/admin/nemux_talk`)
+  page.on('dialog', (dialog) => void dialog.accept())
+  await admin.locator('[data-action=reset]').click()
+  await expect(admin.locator('[name=name]')).toHaveValue('Nemux Talk')
+})
+
+test('leads back to Nextcloud and to its own Talk', async ({ page, isMobile }) => {
+  await signIn(page, 'alice', 'app/settings')
+  const prefix = isMobile ? 'open' : 'nav'
+  await page.getByTestId(`${prefix}-officialTalk`).click()
+  await expect(page).toHaveURL(new RegExp(`${ROOT}/(index.php/)?apps/spreed`))
+  await page.goto(`${APP}app/settings`)
+  await page.getByTestId(`${prefix}-nextcloud`).click()
+  await expect(page.locator('#header')).toBeVisible()
+  expect(new URL(page.url()).pathname.startsWith(APP)).toBe(false)
 })

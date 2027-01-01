@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process'
-import { cpSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { afterAll, beforeAll, expect, it } from 'vitest'
 import { APP, Client, occ, ORIGIN, sql } from '../support/nextcloud'
 import { type Device, PushReceiver } from '../support/push-receiver'
@@ -7,7 +8,12 @@ import { snapshot } from '../support/snapshot'
 
 /** Runs on a server without Nemux Talk. The steps build on each other. */
 const ARCHIVE = 'build/nemux_talk.tar.gz'
-const OLD = 'build/old'
+/** What people really have: the archive of the last release, not a copy with another number. */
+const OLD = {
+  version: '0.1.0-alpha.1',
+  url: 'https://github.com/Nemu-x/Nemux-Talk/releases/download/v0.1.0-alpha.1',
+  file: 'build/old/nemux_talk.tar.gz',
+}
 const STOCK = '/apps/notifications/api/v2/webpush'
 const install = (archive: string) =>
   execFileSync('scripts/ci/nextcloud.sh', ['install', archive], { stdio: 'inherit' })
@@ -16,6 +22,7 @@ let receiver: PushReceiver
 let alice: Client
 let bob: Client
 let stock: Device
+let device: Device
 let token: string
 let before: Awaited<ReturnType<typeof snapshot>>
 
@@ -41,12 +48,13 @@ beforeAll(async () => {
   await stockStillWorks('Before the installation')
   before = await snapshot()
 
-  // The same app with a lower version stands in for the previous release.
-  rmSync(OLD, { recursive: true, force: true })
-  cpSync('build/nemux_talk', `${OLD}/nemux_talk`, { recursive: true })
-  const info = readFileSync(`${OLD}/nemux_talk/appinfo/info.xml`, 'utf8')
-  writeFileSync(`${OLD}/nemux_talk/appinfo/info.xml`, info.replace(/<version>[^<]+/, '<version>0.0.1'))
-  execFileSync('tar', ['-czf', 'old.tar.gz', 'nemux_talk'], { cwd: OLD })
+  const download = async (name: string) =>
+    Buffer.from(await (await fetch(`${OLD.url}/${name}`)).arrayBuffer())
+  const archive = await download('nemux_talk.tar.gz')
+  const sums = (await download('SHA256SUMS')).toString()
+  expect(sums).toContain(createHash('sha256').update(archive).digest('hex'))
+  mkdirSync('build/old', { recursive: true })
+  writeFileSync(OLD.file, archive)
 })
 afterAll(() => receiver.stop())
 
@@ -57,8 +65,8 @@ it('has the files of other apps to compare with', () => {
 })
 
 it('changes nothing else when it is installed', async () => {
-  install(`${OLD}/old.tar.gz`)
-  expect(occ('config:app:get', 'nemux_talk', 'installed_version')).toBe('0.0.1')
+  install(OLD.file)
+  expect(occ('config:app:get', 'nemux_talk', 'installed_version')).toBe(OLD.version)
   expect(await snapshot()).toEqual(before)
   await stockStillWorks('After the installation')
 })
@@ -80,18 +88,61 @@ it('limits its worker and its manifest to its own path', async () => {
 })
 
 it('keeps its data and everything else when it is updated', async () => {
-  const device = receiver.device()
+  device = receiver.device()
   await bob.http.ocs('POST', '/apps/nemux_talk/api/v1/push', {
     body: { endpoint: device.endpoint, ...device.keys },
   })
   const { payload } = await device.take()
+  const admin = await Client.login('admin')
+  const headers = { requesttoken: await admin.session.refreshToken() }
+  const body = new FormData()
+  for (const [name, value] of Object.entries({ name: 'Example Chat', primaryColor: '#aa3300' }))
+    body.append(name, value)
+  const saved = await admin.fetch('/index.php/apps/nemux_talk/admin/branding', { method: 'POST', headers, body })
+  expect(saved.status).toBe(200)
+  const logo = new FormData()
+  logo.append('logo', new Blob([readFileSync('apps/web/public/icons/icon-512.png')]), 'logo.png')
+  await admin.fetch('/index.php/apps/nemux_talk/admin/logo', { method: 'POST', headers, body: logo })
+  const manifest = async () => (await alice.fetch(`${APP}app.webmanifest`)).json()
+  const old = await manifest()
+  expect(old).toMatchObject({ name: 'Example Chat', theme_color: '#aa3300' })
+  const key = sql("SELECT configvalue FROM oc_appconfig WHERE configkey = 'push_private_key'")
+
   await bob.http.ocs('POST', '/apps/nemux_talk/api/v1/push/activate', { body: { token: payload.token } })
 
   install(ARCHIVE)
-  expect(occ('config:app:get', 'nemux_talk', 'installed_version')).not.toBe('0.0.1')
+  expect(occ('config:app:get', 'nemux_talk', 'installed_version')).not.toBe(OLD.version)
+  expect(sql("SELECT configvalue FROM oc_appconfig WHERE configkey = 'push_private_key'")).toBe(key)
+  // The same id, or the browser would take it for another app, and with the same icons.
+  const { id, start_url, scope, icons } = old
+  expect(await manifest()).toMatchObject({ id, start_url, scope, icons, name: 'Example Chat' })
+  expect((await alice.fetch(icons[0].src)).status).toBe(200)
+  expect(sql('SELECT count(*) FROM oc_nemux_push_stats')).toMatch(/^\d+$/)
   expect(await snapshot()).toEqual(before)
   await stockStillWorks('After the update')
   expect((await device.take()).payload).toMatchObject({ t: 'message', body: 'After the update' })
+})
+
+it('can be limited to a group', async () => {
+  occ('group:add', 'pilot')
+  occ('group:adduser', 'pilot', 'bob')
+  occ('app:enable', 'nemux_talk', '--groups', 'pilot')
+  const status = async (client: Client) =>
+    (await client.fetch(`${APP}app/chats`, { redirect: 'manual' })).status
+  await expect.poll(() => status(alice), { timeout: 8000, interval: 250 }).not.toBe(200)
+  expect(await status(bob)).toBe(200)
+  expect(sql("SELECT count(*) FROM oc_nemux_push_subs")).toBe("1")
+  const count = device.received.length
+  await stockStillWorks('From somebody outside of the group')
+  await new Promise((resolve) => setTimeout(resolve, 3000))
+  console.log(`pushes from outside of the group: ${device.received.length - count}`)
+  occ('app:disable', 'nemux_talk')
+  occ('app:enable', 'nemux_talk')
+  await expect.poll(() => status(alice), { timeout: 8000, interval: 250 }).toBe(200)
+  // Switching the app off is meant to end all notifications; the branding stays.
+  expect(sql('SELECT count(*) FROM oc_nemux_push_subs')).toBe('0')
+  expect(await (await alice.fetch(`${APP}app.webmanifest`)).json()).toMatchObject({ name: 'Example Chat' })
+  expect(await snapshot()).toEqual(before)
 })
 
 it('leaves no personal data and nothing else behind when it is removed', async () => {

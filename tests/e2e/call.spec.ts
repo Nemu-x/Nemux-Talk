@@ -69,8 +69,10 @@ test('connects a group, also somebody who comes later', async ({ browser }) => {
   for (const page of pages) await page.getByTestId('call-audio').click()
   await expectMedia(pages[0]!, ['audio'])
   const late = await open(browser, 'carol', `app/chat/${token}`)
-  await late.getByTestId('call-video').click()
+  await late.getByTestId('accept-call').click()
   await expect(late.getByTestId('tile')).toHaveCount(3, { timeout: 30_000 })
+  // The camera comes on during the call.
+  await late.getByTestId('toggle-video').click()
   await expectMedia(late, ['audio'])
   for (const page of pages) await expectMedia(page, ['video'])
 
@@ -93,8 +95,7 @@ test('works together with the web client of Talk', async ({ browser }) => {
   await talk.locator('.media-settings .join-call, [role=dialog] .join-call').first().click()
 
   const nemux = await open(browser, 'carol', `app/chat/${token}`)
-  await expect(nemux.getByTestId('call-video')).toBeVisible()
-  await nemux.getByTestId('call-video').click()
+  await nemux.getByTestId('accept-video').click()
   await expect(status(nemux)).toHaveAttribute('data-status', 'connected', { timeout: 45_000 })
   await expectMedia(nemux, ['audio'])
   await expectMedia(talk, ['audio', 'video'])
@@ -196,7 +197,7 @@ test('goes on without a microphone', async ({ browser }) => {
   })
   await page.getByTestId('call-audio').click()
   await expect(page.locator('.toast.error')).toContainText('microphone')
-  await expect(status(page)).toHaveAttribute('data-status', 'waiting')
+  await expect(status(page)).toHaveAttribute('data-status', 'ringing')
   await page.getByTestId('leave-call').click()
   await close(page)
 })

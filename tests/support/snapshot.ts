@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { ORIGIN, occ, shell, sql } from './nextcloud'
+import { MYSQL, ORIGIN, occ, shell, sql } from './nextcloud'
 
 const hash = (data: string | Buffer) => createHash('sha256').update(data).digest('hex').slice(0, 16)
 
@@ -47,7 +47,7 @@ export async function snapshot(): Promise<Record<string, unknown>> {
     routes,
     subscriptions: sql('SELECT * FROM oc_notifications_webpush ORDER BY id'),
     tables: sql(
-      "SELECT table_name, column_name, data_type FROM information_schema.columns WHERE table_schema = 'public' AND table_name NOT LIKE 'oc_nemux%' ORDER BY 1, 2",
+      `SELECT table_name, column_name, data_type FROM information_schema.columns WHERE table_schema = ${MYSQL ? 'DATABASE()' : "'public'"} AND table_name NOT LIKE 'oc_nemux%' ORDER BY 1, 2`,
     ),
     settings: sql(
       "SELECT appid, configkey, configvalue FROM oc_appconfig WHERE appid IN ('notifications', 'spreed', 'theming', 'files') AND configkey NOT LIKE '%last%' ORDER BY 1, 2",

@@ -18,8 +18,15 @@ const docker = (...args: string[]) =>
 export const occ = (...args: string[]) =>
   docker('-u', 'www-data', 'nemux-nextcloud', 'php', 'occ', '--no-interaction', ...args)
 export const shell = (command: string) => docker('nemux-nextcloud', 'sh', '-c', command)
+/** The same database as in scripts/ci/nextcloud.sh. */
+export const MYSQL = process.env.NEMUX_DB === 'mysql'
 export const sql = (query: string) =>
-  docker('nemux-database', 'psql', '-h', 'localhost', '-U', 'nextcloud', '-Atc', query)
+  MYSQL
+    ? docker(
+        ...['-e', `MYSQL_PWD=${PASSWORD}`, 'nemux-database', 'mysql', '-h', '127.0.0.1', '-u', 'nextcloud'],
+        ...['-NBe', query, 'nextcloud'],
+      )
+    : docker('nemux-database', 'psql', '-h', 'localhost', '-U', 'nextcloud', '-Atc', query)
 
 /** A test that failed in a call leaves it behind, and then the next call would not ring. */
 export const endCalls = () => {

@@ -38,6 +38,8 @@ onMounted(async () => {
   try {
     config = await loadConfig()
     settings.brandColor = config.branding.primaryColor
+    settings.brandTheme = config.branding.theme
+    settings.enforced = !config.features.userThemes
     const services = await connect(config, () => (ui.sessionExpired = true))
     if (!services.capabilities.raw.talk) {
       phase.value = 'no-talk'
