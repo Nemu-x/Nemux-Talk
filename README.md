@@ -1,6 +1,6 @@
 <p align="center"><img src="apps/web/public/icons/icon-192.png" alt="" width="96"></p>
 
-# Nemux Talk for NextCloud
+# Nemux Talk
 
 A modern, privacy-first, self-hosted PWA messenger powered by Nextcloud Talk.
 
