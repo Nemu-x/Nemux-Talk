@@ -1,6 +1,6 @@
 import { type Browser, expect, type Page, test } from '@playwright/test'
 import { expectMedia, media, signIn, watchCalls } from '../support/browser'
-import { Client } from '../support/nextcloud'
+import { Client, ROOT } from '../support/nextcloud'
 
 /** Runs with peer connections, with the High Performance Backend, and through TURN only. */
 const RELAY = process.env.NEMUX_RELAY_ONLY === '1'
@@ -69,7 +69,7 @@ test('connects a group, also somebody who comes later', async ({ browser }) => {
 test('works together with the web client of Talk', async ({ browser }) => {
   const { token } = await alice.api.createOneToOne('carol')
   const talk = await open(browser, 'alice', 'app/chats')
-  await talk.goto(`/index.php/call/${token}`)
+  await talk.goto(`${ROOT}/index.php/call/${token}`)
   await talk.locator('.top-bar .join-call, header .join-call').first().click()
   await talk.locator('.media-settings .join-call, [role=dialog] .join-call').first().click()
 

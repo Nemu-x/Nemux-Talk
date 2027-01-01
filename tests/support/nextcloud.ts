@@ -5,6 +5,10 @@ import { OcsClient, TalkApi } from '@nemux/talk-api'
 
 /** The temporary server that scripts/ci/nextcloud.sh starts. Never point this at a real one. */
 export const ORIGIN = 'http://localhost'
+/** Set when Nextcloud lives in a folder. Then it also runs without pretty URLs. */
+export const ROOT = process.env.NEMUX_ROOT ?? ''
+/** Where the server puts Nemux Talk. Nothing of it may work outside of this path. */
+export const APP = ROOT ? `${ROOT}/index.php/apps/nemux_talk/` : '/apps/nemux_talk/'
 export const PASSWORD = 'nemux-test-password-1'
 
 const docker = (...args: string[]) =>
@@ -36,7 +40,7 @@ export class Client {
 
   constructor() {
     const fetcher = ((url: string, init?: RequestInit) => this.fetch(url, init)) as typeof fetch
-    this.session = new Session(parseConfig({ nextcloudRoot: '' }, '/index.php/apps/nemux_talk/'), fetcher)
+    this.session = new Session(parseConfig({ nextcloudRoot: ROOT }, APP), fetcher)
     this.http = new OcsClient(this.session, fetcher)
     this.api = new TalkApi(this.http)
   }
@@ -61,7 +65,8 @@ export class Client {
   async fetch(url: string, init: RequestInit = {}): Promise<Response> {
     const headers = new Headers(init.headers)
     headers.set('Cookie', [...this.cookies].map(([name, value]) => `${name}=${value}`).join('; '))
-    const response = await fetch(new URL(url, ORIGIN), { ...init, headers, credentials: undefined })
+    const path = url.startsWith(ROOT) ? url : ROOT + url
+    const response = await fetch(new URL(path, ORIGIN), { ...init, headers, credentials: undefined })
     for (const line of response.headers.getSetCookie()) {
       const [pair = ''] = line.split(';')
       const index = pair.indexOf('=')
@@ -74,6 +79,8 @@ export class Client {
 
   async logout(): Promise<void> {
     await this.fetch(this.session.logoutUrl(), { redirect: 'manual' })
+    // Nextcloud ends the cleaning up with the page that a browser is sent to.
+    await this.fetch('/index.php/login?clear=1')
   }
 
   async send(token: string, text: string, replyTo?: number) {

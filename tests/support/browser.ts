@@ -1,9 +1,9 @@
 import type { BrowserContext, Page } from '@playwright/test'
 import { expect } from '@playwright/test'
-import { ORIGIN, PASSWORD } from './nextcloud'
+import { APP, ORIGIN, PASSWORD } from './nextcloud'
 import type { Device, PushReceiver } from './push-receiver'
 
-export const APP = '/index.php/apps/nemux_talk/'
+export { APP }
 export const SCOPE = ORIGIN + APP
 
 /** Opens a page of Nemux Talk and signs in on the page of Nextcloud it leads to. */

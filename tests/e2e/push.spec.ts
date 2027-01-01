@@ -1,6 +1,6 @@
 import { expect, type Page, test } from '@playwright/test'
 import { APP, connectPush, notifications, SCOPE, signIn } from '../support/browser'
-import { Client, ORIGIN, occ, shell } from '../support/nextcloud'
+import { Client, ORIGIN, occ, ROOT, shell } from '../support/nextcloud'
 import { type Device, PushReceiver } from '../support/push-receiver'
 
 let receiver: PushReceiver
@@ -120,7 +120,7 @@ test('hides the text when previews are off', async ({ page }) => {
 test('rings for a call and turns it into a missed one', async ({ page }) => {
   await enabled(page)
   // Another site in front: the worker has to do everything.
-  await page.goto('/index.php/settings/user')
+  await page.goto(`${ROOT}/index.php/settings/user`)
   await alice.api.joinRoom(token)
   await alice.api.joinCall(token, 3)
   await expect
@@ -136,7 +136,7 @@ test('rings for a call and turns it into a missed one', async ({ page }) => {
 test('renews the subscription without a page, but only for the same person', async ({ page, context }) => {
   const devices = await enabled(page)
   const worker = context.serviceWorkers().find((item) => item.url() === `${SCOPE}worker.js`)!
-  await page.goto('/index.php/settings/user')
+  await page.goto(`${ROOT}/index.php/settings/user`)
   const fresh = receiver.device()
   const change = () =>
     worker.evaluate(
@@ -164,7 +164,7 @@ test('renews the subscription without a page, but only for the same person', asy
 
   // Carol signs in to Nextcloud in the same browser. She has not asked for notifications.
   await context.clearCookies()
-  await page.goto('/index.php/login')
+  await page.goto(`${ROOT}/index.php/login`)
   await page.locator('#user').fill('carol')
   await page.locator('#password').fill('nemux-test-password-1')
   await page.locator('button[type=submit]').first().click()
@@ -223,10 +223,10 @@ test.describe('isolation', () => {
   test('leaves workers, caches, manifests and pages of other apps alone', async ({ page }) => {
     await connectPush(page, receiver)
     await signIn(page, 'bob')
-    await page.goto('/index.php/settings/user')
+    await page.goto(`${ROOT}/index.php/settings/user`)
     // The worker of Nextcloud's own notifications, registered the way that app does it.
-    const others = await page.evaluate(async () => {
-      const own = '/index.php/apps/notifications/'
+    const others = await page.evaluate(async (root) => {
+      const own = `${root}/apps/notifications/`
       await navigator.serviceWorker.register(`${own}service-worker.js`, { scope: own })
       await (await caches.open('other-app-cache')).put('/other', new Response('kept'))
       localStorage.setItem('other-app', 'kept')
@@ -234,7 +234,7 @@ test.describe('isolation', () => {
         .filter((item) => !item.scope.includes('nemux_talk'))
         .map((item) => `${item.scope} ${(item.active ?? item.waiting ?? item.installing)?.scriptURL}`)
         .sort()
-    })
+    }, ROOT)
     expect(others.length).toBeGreaterThan(0)
     const mine = `${SCOPE} ${SCOPE}worker.js`
     const expected = [...others, mine].sort()
@@ -244,7 +244,7 @@ test.describe('isolation', () => {
     await expect(state(page)).toHaveAttribute('data-state', 'active')
     expect(await workers(page), 'after turning on').toEqual(expected)
 
-    await page.goto('/index.php/settings/user')
+    await page.goto(`${ROOT}/index.php/settings/user`)
     expect(
       await page.evaluate(() => navigator.serviceWorker.controller?.scriptURL ?? null),
       'not controlled',

@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process'
 import { cpSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { afterAll, beforeAll, expect, it } from 'vitest'
-import { Client, occ, sql } from '../support/nextcloud'
+import { APP, Client, occ, sql } from '../support/nextcloud'
 import { type Device, PushReceiver } from '../support/push-receiver'
 import { snapshot } from '../support/snapshot'
 
@@ -64,11 +64,11 @@ it('changes nothing else when it is installed', async () => {
 })
 
 it('limits its worker and its manifest to its own path', async () => {
-  const worker = await alice.fetch('/index.php/apps/nemux_talk/worker.js')
+  const worker = await alice.fetch(`${APP}worker.js`)
   expect(worker.status).toBe(200)
-  expect(worker.headers.get('service-worker-allowed')).toBe('/index.php/apps/nemux_talk/')
-  const manifest = await (await alice.fetch('/index.php/apps/nemux_talk/app.webmanifest')).json()
-  expect(manifest).toMatchObject({ scope: '/index.php/apps/nemux_talk/', id: '/index.php/apps/nemux_talk/' })
+  expect(worker.headers.get('service-worker-allowed')).toBe(APP)
+  const manifest = await (await alice.fetch(`${APP}app.webmanifest`)).json()
+  expect(manifest).toMatchObject({ scope: APP, id: APP })
   expect(manifest.start_url).toContain(manifest.scope)
   for (const icon of manifest.icons) expect((await alice.fetch(icon.src)).status).toBe(200)
 })
@@ -98,7 +98,7 @@ it('leaves no personal data and nothing else behind when it is removed', async (
   ).toBe('0')
   expect(await snapshot()).toEqual(before)
   await stockStillWorks('After the removal')
-  expect((await alice.fetch('/index.php/apps/nemux_talk/worker.js')).status).toBe(404)
+  expect((await alice.fetch(`${APP}worker.js`)).status).toBe(404)
 })
 
 it('can be installed again', async () => {

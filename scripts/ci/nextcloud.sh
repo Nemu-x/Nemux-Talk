@@ -5,6 +5,7 @@
 #   scripts/ci/nextcloud.sh up [build/nemux_talk.tar.gz]   Nextcloud, Talk, test users, the app
 #   scripts/ci/nextcloud.sh hpb                            signaling server and Janus
 #   scripts/ci/nextcloud.sh turn                           TURN server
+#   scripts/ci/nextcloud.sh folder                         move Nextcloud to /cloud, without pretty URLs
 #   scripts/ci/nextcloud.sh install <archive>              install or update the app
 #   scripts/ci/nextcloud.sh logs <folder>
 set -euo pipefail
@@ -54,7 +55,8 @@ up() {
 
   docker exec -i nemux-nextcloud sh -c 'mkdir -p custom_apps && tar -xz -C custom_apps && chown -R www-data: custom_apps' <"$WORK/spreed.tar.gz"
   docker cp "$WORK/push.crt" nemux-nextcloud:/tmp/push.crt
-  docker exec nemux-nextcloud chmod a+r /tmp/push.crt
+  # Nextcloud's own push library uses the certificates of the system.
+  docker exec nemux-nextcloud sh -c 'chmod a+r /tmp/push.crt && cp /tmp/push.crt /usr/local/share/ca-certificates/ && update-ca-certificates' >/dev/null
   docker exec -i -u www-data nemux-nextcloud bash -e <<EOF
 occ() { php occ --no-interaction "\$@"; }
 occ app:disable firstrunwizard password_policy || true
@@ -92,6 +94,14 @@ turn() {
   occ talk:turn:add --secret $SECRET turn localhost:3478 udp,tcp
 }
 
+folder() {
+  docker exec nemux-nextcloud sh -c 'rm config/apache-pretty-urls.config.php && echo "Alias /cloud /var/www/html" >/etc/apache2/conf-enabled/folder.conf'
+  occ config:system:set overwrite.cli.url --value http://localhost/cloud
+  occ maintenance:update:htaccess
+  docker exec nemux-nextcloud apachectl graceful
+  wait_for nemux-nextcloud curl -fsS http://localhost/cloud/status.php
+}
+
 logs() {
   mkdir -p "$1"
   for name in nextcloud database signaling janus turn; do docker logs "nemux-$name" >"$1/$name.log" 2>&1 || true; done
@@ -104,6 +114,7 @@ case $command in
   up) up "$@" ;;
   hpb) hpb ;;
   turn) turn ;;
+  folder) folder ;;
   install) install_app "$1" ;;
   logs) logs "$1" ;;
   *) echo "Unknown command $command" >&2; exit 2 ;;

@@ -36,10 +36,6 @@ describe('session', () => {
   it('ends with signing out', async () => {
     const client = await Client.login('carol')
     await client.logout()
-    const response = await client.fetch('/ocs/v2.php/cloud/user', {
-      headers: { Accept: 'application/json', 'OCS-APIRequest': 'true' },
-    })
-    expect([response.status, (await response.text()).slice(0, 300)]).toEqual([401, expect.any(String)])
     await expect(client.api.currentUser()).rejects.toMatchObject({ status: 401 })
   })
 })

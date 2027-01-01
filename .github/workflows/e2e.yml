@@ -23,6 +23,13 @@ jobs:
           - { name: firefox, browsers: firefox, run: --project=firefox }
           - { name: webkit, browsers: webkit, run: --project=webkit --project=iphone }
           - { name: android, browsers: chromium, run: --project=android }
+          - {
+              name: folder,
+              browsers: chromium,
+              run: --project=chromium app files,
+              services: folder,
+              root: /cloud,
+            }
           - { name: calls, browsers: chromium, run: --project=chromium call }
           - { name: calls with HPB, browsers: chromium, run: --project=chromium call, services: hpb }
           - {
@@ -48,12 +55,13 @@ jobs:
           scripts/ci/nextcloud.sh up build/nemux_talk.tar.gz &
           npx playwright install --with-deps ${{ matrix.browsers }}
           wait $!
-      - name: Start services for calls
+      - name: Start more services
         if: matrix.services
         run: scripts/ci/nextcloud.sh ${{ matrix.services }}
       - run: npx playwright test ${{ matrix.run }}
         env:
           NEMUX_RELAY_ONLY: ${{ matrix.relay }}
+          NEMUX_ROOT: ${{ matrix.root }}
       - name: Logs
         if: failure()
         run: scripts/ci/nextcloud.sh logs playwright-report/logs

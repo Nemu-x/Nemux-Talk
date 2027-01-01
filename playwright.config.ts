@@ -11,6 +11,8 @@ export default defineConfig({
   use: {
     baseURL: 'http://localhost',
     locale: 'en-GB',
+    actionTimeout: 15_000,
+    navigationTimeout: 20_000,
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
   },
