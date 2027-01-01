@@ -21,6 +21,12 @@ const ROUTES = [
   '/status.php',
 ]
 
+/** Nextcloud writes config.php again for every update, so the values are compared and not the file. */
+function systemConfig(): unknown {
+  const { maintenance: _, ...values } = JSON.parse(occ('config:list', 'system')).system
+  return values
+}
+
 /** Everything around Nemux Talk that has to be the same before and after. */
 export async function snapshot(): Promise<Record<string, unknown>> {
   const routes: Record<string, string> = {}
@@ -41,12 +47,14 @@ export async function snapshot(): Promise<Record<string, unknown>> {
     settings: sql(
       "SELECT appid, configkey, configvalue FROM oc_appconfig WHERE appid IN ('notifications', 'spreed', 'theming', 'files') AND configkey NOT LIKE '%last%' ORDER BY 1, 2",
     ),
+    // Nextcloud adds AppUpdatedNotifications by itself whenever any app has a new version.
     jobs: sql(
-      "SELECT DISTINCT class FROM oc_jobs WHERE class NOT LIKE '%NemuxTalk%' AND class LIKE 'OCA%' ORDER BY 1",
+      "SELECT DISTINCT class FROM oc_jobs WHERE class NOT LIKE '%NemuxTalk%' AND class LIKE 'OCA%' AND class NOT LIKE '%AppUpdatedNotifications' ORDER BY 1",
     ),
     files: shell(
-      'find . -path ./data -prune -o -path ./custom_apps/nemux_talk -prune -o -type f -exec md5sum {} + | sort -k2 | md5sum',
+      'find . -path ./data -prune -o -path ./custom_apps/nemux_talk -prune -o -path ./config/config.php -prune -o -type f -exec md5sum {} + | sort -k2 | md5sum',
     ),
+    config: systemConfig(),
     core: occ('integrity:check-core'),
   }
 }

@@ -108,7 +108,8 @@ export class PushReceiver {
               const { key: senderKey, audience } = checkSender(String(request.headers.authorization))
               // Nextcloud's own pushes come without "v", ours with it.
               const payload = device.decrypt(Buffer.concat(chunks))
-              if ('v' in payload && audience !== `https://localhost:${PORT}`) throw new Error('Wrong audience')
+              if ('v' in payload && audience !== `https://localhost:${PORT}`)
+                throw new Error('Wrong audience')
               const push = { payload, headers: request.headers, senderKey, at: Date.now() }
               device.received.push(push)
               device.onPush?.(push)

@@ -13,8 +13,8 @@ let alice: Client
 const devices: Device[] = []
 
 function addDevices(rows: [string, Device][]): void {
-  for (let index = 0; index < rows.length; index += 500) {
-    const values = rows.slice(index, index + 500).map(([uid, { endpoint, keys }]) => {
+  for (let index = 0; index < rows.length; index += 200) {
+    const values = rows.slice(index, index + 200).map(([uid, { endpoint, keys }]) => {
       const hash = createHash('sha256').update(endpoint).digest('hex')
       return `('${uid}','${endpoint}','${hash}','${keys.p256dh}','${keys.auth}','x',0,1,1,1,${Math.floor(Date.now() / 1000)})`
     })

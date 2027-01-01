@@ -11,6 +11,9 @@ ENV GITHUB_SHA=$GITHUB_SHA
 RUN npm run build
 
 FROM nginxinc/nginx-unprivileged:1.31.7-alpine
+USER root
+# Security fixes that are newer than the base image.
+RUN apk upgrade --no-cache
 LABEL org.opencontainers.image.source="https://github.com/Nemu-x/Nemux-Talk" \
   org.opencontainers.image.licenses="AGPL-3.0-or-later"
 COPY deploy/docker/nginx.conf.template /etc/nginx/templates/default.conf.template

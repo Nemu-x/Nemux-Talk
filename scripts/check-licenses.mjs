@@ -20,7 +20,10 @@ const ALLOWED = new Set([
 const fits = (licence) =>
   /^\(?[^()]+ OR [^()]+\)?$/.test(licence)
     ? licence.replace(/[()]/g, '').split(' OR ').some(fits)
-    : licence.replace(/[()]/g, '').split(' AND ').every((name) => ALLOWED.has(name))
+    : licence
+        .replace(/[()]/g, '')
+        .split(' AND ')
+        .every((name) => ALLOWED.has(name))
 
 const { packages } = JSON.parse(readFileSync('package-lock.json', 'utf8'))
 const wrong = Object.entries(packages).filter(

@@ -47,9 +47,11 @@ jobs:
           coverage: none
       - name: Static analysis against the public API of Nextcloud
         run: |
-          composer --working-dir="$RUNNER_TEMP" --no-interaction --quiet require nextcloud/ocp:dev-stable34 phpstan/phpstan:^2
-          "$RUNNER_TEMP/vendor/bin/phpstan" analyse -c phpstan.neon --no-progress \
-            --autoload-file="$RUNNER_TEMP/vendor/autoload.php"
+          mkdir -p build/phpstan
+          composer --working-dir=build/phpstan --no-interaction --quiet require nextcloud/ocp:dev-stable34 \
+            phpstan/phpstan:^2 psr/log psr/http-message symfony/console
+          build/phpstan/vendor/bin/phpstan analyse -c phpstan.neon --no-progress --error-format=table \
+            --autoload-file=build/phpstan/vendor/autoload.php
 
   secrets:
     runs-on: ubuntu-24.04

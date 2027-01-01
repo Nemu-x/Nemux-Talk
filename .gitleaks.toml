@@ -1,0 +1,7 @@
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Shared secret of the throwaway servers that scripts/ci/nextcloud.sh starts"
+regexes = ['''nemux-test-secret-0123456789abcdef''']
+regexTarget = "line"

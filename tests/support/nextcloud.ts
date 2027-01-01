@@ -66,6 +66,8 @@ export class Client {
   async fetch(url: string, init: RequestInit = {}): Promise<Response> {
     const headers = new Headers(init.headers)
     headers.set('Cookie', [...this.cookies].map(([name, value]) => `${name}=${value}`).join('; '))
+    // Apache closes idle connections while a test waits for something else.
+    headers.set('Connection', 'close')
     const path = url.startsWith(ROOT) ? url : ROOT + url
     const response = await fetch(new URL(path, ORIGIN), { ...init, headers, credentials: undefined })
     for (const line of response.headers.getSetCookie()) {
