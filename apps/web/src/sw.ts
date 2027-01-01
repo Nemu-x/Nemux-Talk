@@ -29,6 +29,7 @@ worker.addEventListener('activate', (event) => {
 })
 
 worker.addEventListener('message', (event) => {
+  if (event.origin !== worker.location.origin) return
   // The page asks for this only when no call is running and nothing is being sent.
   if ((event.data as { type?: string } | null)?.type === 'skip-waiting') void worker.skipWaiting()
 })

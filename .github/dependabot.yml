@@ -5,6 +5,11 @@ updates:
     schedule: { interval: weekly }
     groups:
       development: { dependency-type: development }
+    ignore:
+      # Follows the version in .nvmrc.
+      - { dependency-name: '@types/node', update-types: ['version-update:semver-major'] }
+      # typescript-eslint and vue-tsc have to support it first.
+      - { dependency-name: typescript, update-types: ['version-update:semver-major'] }
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: weekly }

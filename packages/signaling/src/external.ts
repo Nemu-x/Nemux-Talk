@@ -246,7 +246,7 @@ export class ExternalSignaling extends Emitter<SignalingEvents> implements Signa
 
   private handle(message: ServerMessage): void {
     const callback = message.id ? this.callbacks.get(message.id) : undefined
-    if (callback && message.id) {
+    if (typeof callback === 'function' && message.id) {
       this.callbacks.delete(message.id)
       callback(message)
       return
