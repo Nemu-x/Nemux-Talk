@@ -1,0 +1,29 @@
+name: Bug report
+description: Something does not work as it should
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Please remove names, domains, tokens and push endpoints from logs and screenshots. Security problems go to the private form in SECURITY.md.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations: { required: true }
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+    validations: { required: true }
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      placeholder: Nemux Talk 0.1.0-alpha.1, Nextcloud 34.0.7, Talk 24.0.11, with or without HPB
+    validations: { required: true }
+  - type: input
+    id: device
+    attributes:
+      label: Browser and system
+      placeholder: Firefox 150 on Android 16, installed on the home screen
+    validations: { required: true }

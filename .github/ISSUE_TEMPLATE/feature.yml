@@ -1,0 +1,13 @@
+name: Feature request
+description: Something is missing
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What do you want to do?
+    validations: { required: true }
+  - type: textarea
+    id: official
+    attributes:
+      label: Can the official Talk clients do it? How?
