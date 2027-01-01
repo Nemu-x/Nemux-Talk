@@ -38,7 +38,12 @@ jobs:
               app: /talk/,
             }
           - { name: calls, browsers: chromium firefox, run: --project=chromium --project=interop call audio }
-          - { name: calls with HPB, browsers: chromium firefox, run: --project=chromium --project=interop call audio, services: hpb }
+          - {
+              name: calls with HPB,
+              browsers: chromium firefox,
+              run: --project=chromium --project=interop call audio,
+              services: hpb,
+            }
           - {
               name: calls through TURN,
               browsers: chromium,

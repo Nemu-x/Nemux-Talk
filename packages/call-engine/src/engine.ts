@@ -9,7 +9,7 @@ import {
   screenShareSupported,
   SpeechDetector,
 } from './media'
-import { Peer, type PeerKind, type PeerStats as Stats } from './peer'
+import { Peer, type PeerKind, type PeerStats } from './peer'
 
 const RETRY_MS = 10_000
 const DISCONNECT_GRACE_MS = 5000
@@ -64,7 +64,7 @@ export interface CallEvents {
   departed: CallParticipant
 }
 
-export type PeerStats = Stats & { direction: 'send' | 'receive' }
+export type ConnectionStats = PeerStats & { direction: 'send' | 'receive' }
 
 /** Call endpoints of the Talk API, injected so that the engine is testable without HTTP. */
 export interface CallBackend {
@@ -327,7 +327,7 @@ export class CallEngine extends Emitter<CallEvents> {
   }
 
   /** Statistics of every open connection for the diagnostics. Holds no addresses. */
-  stats(): Promise<PeerStats[]> {
+  stats(): Promise<ConnectionStats[]> {
     return Promise.all(
       [...this.peers.values()].map(async (peer) => ({
         direction: peer.id === this.signaling.sessionId ? ('send' as const) : ('receive' as const),

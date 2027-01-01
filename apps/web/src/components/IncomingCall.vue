@@ -24,7 +24,10 @@ function accept(withVideo: boolean) {
   void router.push({ name: 'chat', params: { token } })
   // The conversation itself asks for the consent when it is required.
   if (consent === 1 || (consent === 2 && props.room.recordingConsent === 1)) call.decline()
-  else void call.join(token, { video: withVideo || (useSettings().values.startWithCamera && config.features.videoCalls) })
+  else
+    void call.join(token, {
+      video: withVideo || (useSettings().values.startWithCamera && config.features.videoCalls),
+    })
 }
 
 /** The focus stays inside, so that the keyboard reaches nothing behind the call. */

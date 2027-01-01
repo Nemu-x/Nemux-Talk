@@ -111,7 +111,11 @@ export function texts(locale: string): (typeof TEXT)[keyof typeof TEXT] {
 
 export interface NotificationView {
   title: string
-  options: NotificationOptions & { renotify?: boolean; vibrate?: number[]; actions?: { action: string; title: string }[] }
+  options: NotificationOptions & {
+    renotify?: boolean
+    vibrate?: number[]
+    actions?: { action: string; title: string }[]
+  }
 }
 
 export function buildNotification(

@@ -27,10 +27,7 @@ export default defineConfig({
         // The full browser; the small headless build has no notifications.
         channel: 'chromium',
         launchOptions: {
-          args: [
-            '--use-fake-device-for-media-stream',
-            '--use-fake-ui-for-media-stream',
-          ],
+          args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'],
         },
       },
     },

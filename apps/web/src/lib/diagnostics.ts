@@ -1,4 +1,4 @@
-import type { PeerStats } from '@nemux/call-engine'
+import type { ConnectionStats } from '@nemux/call-engine'
 import { isInstalled } from '@nemux/notifications'
 import { useCall } from '../stores/call'
 import { usePush } from '../stores/push'
@@ -19,7 +19,7 @@ export interface Report {
     participants: number
     local: { kind: string; enabled: boolean; muted: boolean; state: string }[]
     remote: { kind: string; muted: boolean; state: string }[]
-    connections: PeerStats[]
+    connections: ConnectionStats[]
   } | null
   lastError: string
 }
@@ -41,7 +41,9 @@ export function browserName(agent: string): string {
 }
 export function systemName(agent: string): string {
   if (/iPhone|iPad|iPod/.test(agent)) return 'iOS'
-  return ['Android', 'Windows', 'Macintosh', 'CrOS', 'Linux'].find((name) => agent.includes(name)) ?? 'unknown'
+  return (
+    ['Android', 'Windows', 'Macintosh', 'CrOS', 'Linux'].find((name) => agent.includes(name)) ?? 'unknown'
+  )
 }
 
 async function permission(name: string): Promise<string> {

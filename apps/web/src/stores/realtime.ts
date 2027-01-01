@@ -150,5 +150,19 @@ export const useRealtime = defineStore('realtime', () => {
     signaling.value?.close()
   }
 
-  return { signaling, state, joined, pinned, typing, connection, enter, renew, exit, refreshSettings, sendTyping, start, stop }
+  return {
+    signaling,
+    state,
+    joined,
+    pinned,
+    typing,
+    connection,
+    enter,
+    renew,
+    exit,
+    refreshSettings,
+    sendTyping,
+    start,
+    stop,
+  }
 })

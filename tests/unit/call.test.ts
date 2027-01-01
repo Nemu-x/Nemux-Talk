@@ -369,7 +369,13 @@ describe('sound that does not get through', () => {
     await settle()
   })
   const receive = async () => {
-    signaling.emit('message', { from: 'a', sid: '1', type: 'offer', roomType: 'video', payload: { sdp: 'x' } })
+    signaling.emit('message', {
+      from: 'a',
+      sid: '1',
+      type: 'offer',
+      roomType: 'video',
+      payload: { sdp: 'x' },
+    })
     await settle()
     const [publisher, subscriber] = FakeConnection.all.slice(-2) as [FakeConnection, FakeConnection]
     publisher.report = { out: { type: 'outbound-rtp', kind: 'audio', bytesSent: 1 } }

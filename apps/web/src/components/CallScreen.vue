@@ -173,7 +173,12 @@ function openChat() {
         <button class="icon-btn" :aria-label="t('call.chat')" @click="openChat">
           <MessageCircle :size="21" />
         </button>
-        <button class="icon-btn" :aria-label="t('call.minimize')" data-testid="call-minimize" @click="call.minimized = true">
+        <button
+          class="icon-btn"
+          :aria-label="t('call.minimize')"
+          data-testid="call-minimize"
+          @click="call.minimized = true"
+        >
           <Minimize2 :size="20" />
         </button>
       </header>

@@ -181,7 +181,9 @@ export async function expectPlayback(page: Page): Promise<void> {
             !item.muted &&
             item.volume > 0 &&
             item.currentTime > 0 &&
-            (item.srcObject as MediaStream | null)?.getAudioTracks().some((track) => track.readyState === 'live'),
+            (item.srcObject as MediaStream | null)
+              ?.getAudioTracks()
+              .some((track) => track.readyState === 'live'),
         ).length,
     )
   await expect.poll(playing, { message: 'audio element that plays' }).toBeGreaterThan(0)

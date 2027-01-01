@@ -493,7 +493,9 @@ const isOn = (event: Event) => (event.target as HTMLInputElement).checked
           </option>
         </select>
       </label>
-      <button class="btn" data-testid="test-speaker" @click="testSpeaker">{{ t('settings.testSpeaker') }}</button>
+      <button class="btn" data-testid="test-speaker" @click="testSpeaker">
+        {{ t('settings.testSpeaker') }}
+      </button>
       <video v-show="testing.length" ref="preview" autoplay muted playsinline />
       <meter v-if="testing.length" :value="level" max="1" />
       <button class="btn" :disabled="call.active" @click="testing.length ? stopTest() : startTest()">
