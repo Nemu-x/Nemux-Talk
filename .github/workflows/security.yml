@@ -49,7 +49,7 @@ jobs:
         run: |
           mkdir -p build/phpstan
           composer --working-dir=build/phpstan --no-interaction --quiet require nextcloud/ocp:dev-stable34 \
-            phpstan/phpstan:^2 psr/log psr/http-message symfony/console
+            phpstan/phpstan:^2 psr/log psr/http-message symfony/console doctrine/dbal:^3
           build/phpstan/vendor/bin/phpstan analyse -c phpstan.neon --no-progress --error-format=table \
             --autoload-file=build/phpstan/vendor/autoload.php
 

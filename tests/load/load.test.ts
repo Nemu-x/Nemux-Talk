@@ -52,16 +52,18 @@ it(`reaches ${MEMBERS} members exactly once, without holding up the sender`, asy
   console.log(`answer to the sender: ${answer.toFixed(0)} ms`)
   expect(answer).toBeLessThan(5000)
 
-  const arrived = () => devices.filter((device) => device.received.length > 0).length
+  // The group itself has already caused an invitation.
+  const messages = (device: Device) => device.received.filter((push) => push.payload.t === 'message')
+  const arrived = () => devices.filter((device) => messages(device).length > 0).length
   await expect.poll(() => Number(arrived() > 0), { timeout: 20_000 }).toBe(1)
   await new Promise((resolve) => setTimeout(resolve, 5000))
   console.log(`sent within the request: ${arrived()} of ${MEMBERS}`)
   await runPushJob()
   await expect.poll(arrived, { timeout: 30_000 }).toBe(MEMBERS)
-  const times = devices.map((device) => device.received[0]!.at).sort((a, b) => a - b)
+  const times = devices.map((device) => messages(device)[0]!.at).sort((a, b) => a - b)
   console.log(`all of them, first to last: ${times.at(-1)! - times[0]!} ms`)
   await runPushJob()
-  expect(devices.map((device) => device.received.length)).toEqual(devices.map(() => 1))
+  expect(devices.filter((device) => messages(device).length !== 1)).toHaveLength(0)
   expect(receiver.problems).toEqual([])
   expect(sql('SELECT count(*) FROM oc_nemux_push_queue')).toBe('0')
 })

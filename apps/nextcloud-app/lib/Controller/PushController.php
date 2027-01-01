@@ -154,6 +154,7 @@ class PushController extends OCSController {
 		return new DataResponse([]);
 	}
 
+	/** @param Http::STATUS_* $status */
 	private static function error(string $code, int $status): DataResponse {
 		return new DataResponse(['error' => $code], $status);
 	}

@@ -103,10 +103,10 @@ it('leaves no personal data and nothing else behind when it is removed', async (
 
 it('can be installed again', async () => {
   install(ARCHIVE)
-  const { data } = await bob.http.ocs<{ publicKey: string; devices: number }>(
-    'GET',
-    '/apps/nemux_talk/api/v1/push',
-  )
+  const status = () => bob.http.ocs<object>('GET', '/apps/nemux_talk/api/v1/push').catch(() => null)
+  // Nextcloud remembers the list of apps for three seconds.
+  await expect.poll(async () => (await status())?.status, { timeout: 8000, interval: 250 }).toBe(200)
+  const { data } = (await status())!
   expect(data).toEqual({ publicKey: expect.stringMatching(/^B[\w-]{86}$/), devices: 0 })
   expect(await snapshot()).toEqual(before)
 })

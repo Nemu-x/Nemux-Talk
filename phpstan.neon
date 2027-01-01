@@ -5,3 +5,10 @@ parameters:
 		- apps/nextcloud-app/lib
 	scanDirectories:
 		- build/phpstan/vendor/nextcloud/ocp
+	# Nextcloud documents some arrays that are null in reality.
+	treatPhpDocTypesAsCertain: false
+	ignoreErrors:
+		# Talk is only used by name, so that nothing breaks while it is missing.
+		- '#OCA\\Talk\\Events\\CallEnded(ForEveryone)?Event#'
+		# The one class that is not public, see PushController::tokenId().
+		- '#OC\\Authentication\\Token\\IProvider#'
