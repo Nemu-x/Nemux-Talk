@@ -13,6 +13,19 @@ Status words: **done** means used with a real server, visible in the app and cov
 | English and Russian | done | more languages, right-to-left layout has not been checked |
 | App Store | pending | certificate and decision of the owner, see [Releasing](docs/releasing.md) |
 
+## Alpha 2: ready for the App Store
+
+Getting the certificate and publishing the app are two separate steps. Nothing is published before this list is done and the owner has agreed.
+
+- [ ] Remove the internal Nextcloud interface from `PushController.php` (`OC\Authentication\Token\IProvider`) and find a supported public one
+- [ ] Keep push subscriptions bound to the session they were made in
+- [ ] Keep the end of notifications after signing out and after revoking a session, with the existing tests
+- [ ] No SQL on the tables that Nextcloud uses for sign-in as a replacement
+- [ ] Check the whole project for private interfaces
+- [ ] Let CI fail when a private interface is used
+- [ ] Go through the [rules of the App Store](https://docs.nextcloud.com/server/stable/developer_manual/app_publishing_maintenance/publishing.html) point by point before publishing
+- [ ] Weaken no security check to pass the review
+
 ## Before 1.0.0
 
 1. Results for every row of the device matrix, for messages and calls
