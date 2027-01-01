@@ -82,11 +82,24 @@ export function renderMarkdown(
   return build(parser.parse(source, {}))
 }
 
-/** One line of plain text for previews and quotes. */
-export function plainText(message: {
+interface Source {
   message: string
   messageParameters: Record<string, RichObject>
-}): string {
+  markdown?: boolean
+}
+
+/** One line for previews and quotes, without the characters that only format. */
+export function previewText(message: Source): string {
+  if (!message.markdown) return plainText(message)
+  const text = parser
+    .parse(message.message, {})
+    .flatMap((token) => token.children ?? [token])
+    .map((token) => (token.type.endsWith('break') ? ' ' : token.nesting === 0 ? token.content : token.block ? ' ' : ''))
+  return plainText({ ...message, message: text.join('') })
+}
+
+/** The text as it was written, with the names of people and files filled in. */
+export function plainText(message: Source): string {
   return message.message
     .replace(/\{([\w-]+)\}/g, (match, key: string) => message.messageParameters[key]?.name ?? match)
     .replace(/\s+/g, ' ')

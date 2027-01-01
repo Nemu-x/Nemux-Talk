@@ -5,7 +5,7 @@ import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { formatListTime, t } from '../i18n'
 import { errorText } from '../lib/errors'
-import { plainText } from '../lib/markdown'
+import { previewText } from '../lib/markdown'
 import { services } from '../lib/services'
 import { isGroup } from '../lib/urls'
 import { filterRooms, type RoomFilter, useRooms } from '../stores/rooms'
@@ -52,7 +52,7 @@ function preview(room: Room): string {
   const message = room.lastMessage
   if (!message) return ''
   if (message.deleted) return t('chat.deleted')
-  const text = plainText(message)
+  const text = previewText(message)
   if (message.systemMessage) return text
   const own = message.actorType === 'users' && message.actorId === services().user.id
   if (own) return `${t('common.you')}: ${text}`

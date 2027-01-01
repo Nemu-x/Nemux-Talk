@@ -27,11 +27,14 @@ const shared = computed(() => call.participants.find((person) => person.screen))
 /** The most recent speakers come first, so they stay visible in large calls. */
 const people = computed(() => [...call.participants].sort((a, b) => Number(b.speaking) - Number(a.speaking)))
 const columns = computed(() => Math.ceil(Math.sqrt(Math.min(people.value.length, 16))) || 1)
-const statusText = computed(() =>
-  call.status === 'connected' && call.startedAt
-    ? formatDuration((now.value - call.startedAt) / 1000)
-    : t(`call.status.${call.status === 'idle' ? 'joining' : call.status}`),
-)
+const statusText = computed(() => {
+  if (call.status === 'connected' && call.startedAt) {
+    return formatDuration((now.value - call.startedAt) / 1000)
+  }
+  // Somebody is there already, only the media is missing.
+  if (call.status === 'waiting' && call.participants.length) return t('call.status.connecting')
+  return t(`call.status.${call.status === 'idle' ? 'joining' : call.status}`)
+})
 const may = (permission: number) => ((call.room?.permissions ?? 0) & permission) !== 0
 const canEndAll = computed(
   () => call.room && isGroup(call.room) && MODERATOR_TYPES.includes(call.room.participantType),

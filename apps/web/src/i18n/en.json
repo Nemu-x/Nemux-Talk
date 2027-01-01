@@ -148,6 +148,7 @@
   "call.leaveFirst": "Leave the current call first",
   "call.status.joining": "Joining…",
   "call.status.waiting": "Waiting for others…",
+  "call.status.connecting": "Connecting…",
   "call.status.connected": "Connected",
   "call.status.reconnecting": "Reconnecting…",
   "call.status.failed": "Connection failed. A TURN server may be required.",

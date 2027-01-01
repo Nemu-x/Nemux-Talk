@@ -156,6 +156,7 @@
   "call.leaveFirst": "Сначала завершите текущий звонок",
   "call.status.joining": "Подключение…",
   "call.status.waiting": "Ждём остальных…",
+  "call.status.connecting": "Соединение…",
   "call.status.connected": "Соединено",
   "call.status.reconnecting": "Переподключение…",
   "call.status.failed": "Не удалось соединиться. Возможно, нужен TURN-сервер.",

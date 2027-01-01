@@ -4,7 +4,7 @@ import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import AvatarImage from '../components/AvatarImage.vue'
 import { formatListTime, t } from '../i18n'
-import { plainText } from '../lib/markdown'
+import { previewText } from '../lib/markdown'
 import { services } from '../lib/services'
 import { useRooms } from '../stores/rooms'
 
@@ -42,7 +42,7 @@ const open = (token: string) => router.push({ name: 'chat', params: { token } })
             <span class="grow">
               <span class="ellipsis block">{{ room.displayName }}</span>
               <span class="small muted ellipsis block">{{
-                room.lastMessage ? plainText(room.lastMessage) : ''
+                room.lastMessage ? previewText(room.lastMessage) : ''
               }}</span>
             </span>
             <time class="small muted">{{ formatListTime(room.lastActivity) }}</time>

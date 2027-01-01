@@ -4,7 +4,7 @@ import type { ChatMessage, MentionSuggestion } from '@nemux/shared'
 import { nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
 import { formatDuration, t } from '../i18n'
 import { errorText } from '../lib/errors'
-import { plainText } from '../lib/markdown'
+import { previewText } from '../lib/markdown'
 import { services } from '../lib/services'
 import { convertToWav } from '../lib/wav'
 import { createReferenceId, useChat } from '../stores/chat'
@@ -230,7 +230,7 @@ defineExpose({ addFiles })
         <strong>{{
           editing ? t('chat.editing') : t('chat.replyTo', { name: replyTo?.actorDisplayName ?? '' })
         }}</strong>
-        <span class="ellipsis block muted">{{ plainText((editing ?? replyTo)!) }}</span>
+        <span class="ellipsis block muted">{{ previewText((editing ?? replyTo)!) }}</span>
       </span>
       <button
         class="icon-btn"

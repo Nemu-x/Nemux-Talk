@@ -19,7 +19,7 @@ import RoomInfo from '../components/RoomInfo.vue'
 import RoomPicker from '../components/RoomPicker.vue'
 import { dayKey, formatDay, formatTime, t } from '../i18n'
 import { errorText } from '../lib/errors'
-import { plainText } from '../lib/markdown'
+import { plainText, previewText } from '../lib/markdown'
 import { services } from '../lib/services'
 import { isGroup } from '../lib/urls'
 import { useCall } from '../stores/call'
@@ -378,7 +378,7 @@ function onDrop(event: DragEvent) {
       </form>
       <button v-if="pinned" class="pinned small" @click="jump(pinned.id)">
         <Pin :size="15" /> <strong>{{ t('chat.pinned') }}:</strong>
-        <span class="ellipsis grow">{{ plainText(pinned) }}</span>
+        <span class="ellipsis grow">{{ previewText(pinned) }}</span>
       </button>
       <p v-if="chat.offline" class="offline small" role="status">{{ t('error.network') }}</p>
 
@@ -523,6 +523,7 @@ header {
   display: flex;
   align-items: center;
   gap: 2px;
+  min-height: calc(57px + env(safe-area-inset-top));
   padding: calc(6px + env(safe-area-inset-top)) 8px 6px;
   background: var(--surface);
   border-bottom: 1px solid var(--line);

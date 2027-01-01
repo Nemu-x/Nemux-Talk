@@ -98,7 +98,9 @@ it('leaves no personal data and nothing else behind when it is removed', async (
   ).toBe('0')
   expect(await snapshot()).toEqual(before)
   await stockStillWorks('After the removal')
-  expect((await alice.fetch(`${APP}worker.js`)).status).toBe(404)
+  // Nextcloud remembers the routes of a removed app for three seconds.
+  const status = async () => (await alice.fetch(`${APP}worker.js`)).status
+  await expect.poll(status, { timeout: 8000, interval: 250 }).toBe(404)
 })
 
 it('can be installed again', async () => {

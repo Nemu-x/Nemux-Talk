@@ -11,7 +11,7 @@ import {
 import type { ChatMessage, RichObject } from '@nemux/shared'
 import { computed, ref } from 'vue'
 import { formatTime, t } from '../i18n'
-import { plainText } from '../lib/markdown'
+import { previewText } from '../lib/markdown'
 import { services } from '../lib/services'
 import { attachments, filePreview, fileUrl } from '../lib/urls'
 import AvatarImage from './AvatarImage.vue'
@@ -76,7 +76,7 @@ const markBroken = (id: string) => (brokenPreviews.value = new Set(brokenPreview
       <button v-if="parent" class="quote small" @click="emit('jump', parent.id)">
         <template v-if="'message' in parent && !parent.deleted">
           <strong>{{ parent.actorDisplayName }}</strong>
-          <span class="ellipsis">{{ plainText(parent) }}</span>
+          <span class="ellipsis">{{ previewText(parent) }}</span>
         </template>
         <em v-else>{{ t('chat.deleted') }}</em>
       </button>

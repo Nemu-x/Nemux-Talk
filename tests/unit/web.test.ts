@@ -3,7 +3,7 @@ import { mount } from '@vue/test-utils'
 import { defineComponent, h } from 'vue'
 import { describe, expect, it } from 'vitest'
 import { formatDuration, translate } from '../../apps/web/src/i18n'
-import { plainText, renderMarkdown, safeUrl } from '../../apps/web/src/lib/markdown'
+import { plainText, previewText, renderMarkdown, safeUrl } from '../../apps/web/src/lib/markdown'
 import { detectBase } from '../../apps/web/src/lib/services'
 import { readableOn, readSettings } from '../../apps/web/src/stores/settings'
 
@@ -41,6 +41,13 @@ describe('messages', () => {
     expect(plainText({ message: 'Hi\n{mention}', messageParameters: { mention: alice } })).toBe(
       'Hi <b>Alice</b>',
     )
+  })
+
+  it('leaves formatting out of previews', () => {
+    const message = '## News\n- **one** `two`\n- [three](https://example.com) {file}'
+    const messageParameters = { file: { type: 'file', id: '1', name: 'a_b_c.txt' } }
+    expect(previewText({ message, messageParameters, markdown: true })).toBe('News one two three a_b_c.txt')
+    expect(previewText({ message: '## News', messageParameters: {} })).toBe('## News')
   })
 })
 
