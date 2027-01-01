@@ -1,0 +1,167 @@
+<script setup lang="ts">
+import { type AppConfig, Session } from '@nemux/auth'
+import { computed, onMounted, ref, shallowRef, watch } from 'vue'
+import { RouterView, useRoute } from 'vue-router'
+import AppNav from './components/AppNav.vue'
+import CallScreen from './components/CallScreen.vue'
+import IncomingCall from './components/IncomingCall.vue'
+import PushOffer from './components/PushOffer.vue'
+import { t } from './i18n'
+import { errorText } from './lib/errors'
+import { connect, loadConfig } from './lib/services'
+import { useCall } from './stores/call'
+import { useChat } from './stores/chat'
+import { usePush } from './stores/push'
+import { useRealtime } from './stores/realtime'
+import { useRooms } from './stores/rooms'
+import { useSettings } from './stores/settings'
+import { useUi } from './stores/ui'
+
+const ui = useUi()
+const settings = useSettings()
+const rooms = useRooms()
+const call = useCall()
+const chat = useChat()
+const push = usePush()
+const phase = ref<'loading' | 'ready' | 'no-talk' | 'error'>('loading')
+const failure = shallowRef<unknown>(null)
+let config: AppConfig | null = null
+
+const login = () => {
+  if (config) location.assign(new Session(config).loginUrl(location.pathname + location.search))
+  else location.reload()
+}
+
+onMounted(async () => {
+  try {
+    config = await loadConfig()
+    settings.brandColor = config.branding.primaryColor
+    const services = await connect(config, () => (ui.sessionExpired = true))
+    if (!services.capabilities.raw.talk) {
+      phase.value = 'no-talk'
+      return
+    }
+    rooms.start()
+    useRealtime().start()
+    call.watchIncoming()
+    phase.value = 'ready'
+    await push.start()
+  } catch (error) {
+    if (ui.sessionExpired) login()
+    failure.value = error
+    phase.value = 'error'
+  }
+})
+
+const title = computed(() => {
+  const name = config?.branding.name ?? 'Nemux Talk'
+  return rooms.unreadTotal ? `(${rooms.unreadTotal}) ${name}` : name
+})
+watch(title, (value) => (document.title = value))
+watch(
+  () => rooms.unreadTotal,
+  (count) => {
+    const badge = navigator as Navigator & {
+      setAppBadge?: (count: number) => Promise<void>
+      clearAppBadge?: () => Promise<void>
+    }
+    void (count ? badge.setAppBadge?.(count) : badge.clearAppBadge?.())?.catch(() => undefined)
+  },
+)
+
+// Opening a conversation, or coming back to it, removes its notifications.
+const route = useRoute()
+const readNow = () => {
+  if (route.name === 'chat' && document.hasFocus()) void push.clear(String(route.params.token))
+}
+watch(() => route.fullPath, readNow)
+onMounted(() => window.addEventListener('focus', readNow))
+
+const canUpdate = computed(() => ui.updateReady && !call.active && !chat.busy)
+function update() {
+  navigator.serviceWorker.addEventListener('controllerchange', () => location.reload(), { once: true })
+  push.registration?.waiting?.postMessage({ type: 'skip-waiting' })
+}
+</script>
+
+<template>
+  <div v-if="phase === 'ready'" class="shell">
+    <AppNav />
+    <main><RouterView /></main>
+    <CallScreen v-if="call.active" />
+    <PushOffer v-if="push.offer && route.name !== 'chat' && !call.active" />
+    <IncomingCall v-if="call.incoming" :room="call.incoming" />
+  </div>
+  <div v-else class="splash">
+    <p v-if="phase === 'loading'" role="status">{{ t('common.loading') }}</p>
+    <template v-else>
+      <h1>{{ phase === 'no-talk' ? t('error.noTalk') : t('error.start') }}</h1>
+      <p v-if="failure" class="muted">{{ errorText(failure) }}</p>
+      <button class="btn primary" @click="login">{{ t('error.signIn') }}</button>
+    </template>
+  </div>
+
+  <div class="toasts" role="status" aria-live="polite">
+    <div v-if="ui.sessionExpired && phase === 'ready'" class="toast error">
+      {{ t('error.session') }} <button class="btn" @click="login">{{ t('error.signIn') }}</button>
+    </div>
+    <div v-if="canUpdate" class="toast">
+      {{ t('update.available') }} <button class="btn primary" @click="update">{{ t('update.apply') }}</button>
+    </div>
+    <div v-for="toast in ui.toasts" :key="toast.id" class="toast" :class="toast.kind" @click="ui.dismiss(toast.id)">
+      {{ toast.text }}
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.shell {
+  display: flex;
+  height: 100%;
+}
+main {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+.splash {
+  height: 100%;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 16px;
+  padding: 24px;
+  text-align: center;
+}
+.toasts {
+  position: fixed;
+  z-index: 100;
+  inset-inline: 0;
+  top: calc(env(safe-area-inset-top) + 12px);
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  pointer-events: none;
+}
+.toast {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 560px;
+  padding: 10px 16px;
+  pointer-events: auto;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 20%);
+}
+.toast.error {
+  border-color: var(--danger);
+}
+@media (max-width: 767px) {
+  .shell {
+    flex-direction: column-reverse;
+  }
+}
+</style>
