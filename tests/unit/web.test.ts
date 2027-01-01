@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { formatDuration, translate } from '../../apps/web/src/i18n'
 import { plainText, previewText, renderMarkdown, safeUrl } from '../../apps/web/src/lib/markdown'
 import { detectBase } from '../../apps/web/src/lib/services'
+import { browserName, sanitize, systemName } from '../../apps/web/src/lib/diagnostics'
 import { readableOn, readSettings } from '../../apps/web/src/stores/settings'
 
 const html = (source: string, objects: Record<string, RichObject> = {}) =>
@@ -69,11 +70,29 @@ it('reads stored settings with suspicion', () => {
   expect(settings).toMatchObject({ theme: 'system', accent: '', fontSize: 22, compact: true })
   expect(settings).not.toHaveProperty('foo')
   expect(readSettings('{broken').theme).toBe('system')
+  const { sounds } = readSettings('{"sounds":{"volume":9,"ringtone":"https://x","off":["left","evil"]}}')
+  expect(sounds).toEqual({ volume: 1, ringtone: 'classic', vibrate: true, off: ['left'] })
 })
 
 it('picks readable text on the accent colour', () => {
   expect(readableOn('#ffffff')).toBe('#000000')
   expect(readableOn('#102a6b')).toBe('#ffffff')
+})
+
+describe('diagnostics', () => {
+  it('name the browser without what could identify a person', () => {
+    const firefox = 'Mozilla/5.0 (Android 15; Mobile; rv:140.0) Gecko/140.0 Firefox/140.0'
+    expect([browserName(firefox), systemName(firefox)]).toEqual(['Firefox 140', 'Android'])
+    const safari = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_4 like Mac OS X) Version/18.4 Mobile/15E148 Safari/604.1'
+    expect([browserName(safari), systemName(safari)]).toEqual(['Safari 18', 'iOS'])
+    expect(browserName('curl')).toBe('unknown')
+  })
+
+  it('leave out addresses and secrets', () => {
+    const message = 'No route to wss://talk.example.com/x?ticket=1 (192.0.2.7), token 0123456789abcdef0123456789abcdef'
+    expect(sanitize(message)).toBe('No route to [address] ([address]), token […]')
+    expect(sanitize('x y '.repeat(200))).toHaveLength(200)
+  })
 })
 
 it('finds its base path', () => {

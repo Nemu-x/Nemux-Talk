@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { type AppConfig, Session } from '@nemux/auth'
 import { computed, onMounted, ref, shallowRef, watch } from 'vue'
-import { RouterView, useRoute } from 'vue-router'
+import { RouterView, useRoute, useRouter } from 'vue-router'
 import AppNav from './components/AppNav.vue'
+import CallEnded from './components/CallEnded.vue'
 import CallScreen from './components/CallScreen.vue'
 import IncomingCall from './components/IncomingCall.vue'
 import PushOffer from './components/PushOffer.vue'
@@ -15,6 +16,7 @@ import { usePush } from './stores/push'
 import { useRealtime } from './stores/realtime'
 import { useRooms } from './stores/rooms'
 import { useSettings } from './stores/settings'
+import { useSounds } from './stores/sounds'
 import { useUi } from './stores/ui'
 
 const ui = useUi()
@@ -44,6 +46,7 @@ onMounted(async () => {
     rooms.start()
     useRealtime().start()
     call.watchIncoming()
+    useSounds().start()
     phase.value = 'ready'
     await push.start()
   } catch (error) {
@@ -77,6 +80,18 @@ const readNow = () => {
 watch(() => route.fullPath, readNow)
 onMounted(() => window.addEventListener('focus', readNow))
 
+// The address of a notification about a call. It can be old, so it only asks what is true now.
+const router = useRouter()
+watch(
+  () => [phase.value, route.query.call] as const,
+  ([state, asked]) => {
+    if (state !== 'ready' || !asked || route.name !== 'chat') return
+    const token = String(route.params.token)
+    void router.replace({ name: 'chat', params: { token } })
+    void call.openFromNotification(token)
+  },
+)
+
 const canUpdate = computed(() => ui.updateReady && !call.active && !chat.busy)
 function update() {
   navigator.serviceWorker.addEventListener('controllerchange', () => location.reload(), { once: true })
@@ -89,6 +104,7 @@ function update() {
     <AppNav />
     <main><RouterView /></main>
     <CallScreen v-if="call.active" />
+    <CallEnded v-if="call.finished && !call.active" :call="call.finished" />
     <PushOffer v-if="push.offer && route.name !== 'chat' && route.name !== 'settings' && !call.active" />
     <IncomingCall v-if="call.incoming" :room="call.incoming" />
   </div>

@@ -62,7 +62,9 @@ export function parsePush(raw: unknown): PushEventData {
 
 /** Path below the app base. Built from the checked token only, never from a pushed address. */
 export function deepLink(event: NotificationEvent): string {
-  return event.room ? `app/chat/${event.room}` : 'app/chats'
+  if (!event.room) return 'app/chats'
+  // The app then asks the server whether the call is still there.
+  return `app/chat/${event.room}${event.kind === 'call' ? '?call=1' : ''}`
 }
 
 const TEXT = {
@@ -109,7 +111,7 @@ export function texts(locale: string): (typeof TEXT)[keyof typeof TEXT] {
 
 export interface NotificationView {
   title: string
-  options: NotificationOptions & { renotify?: boolean; actions?: { action: string; title: string }[] }
+  options: NotificationOptions & { renotify?: boolean; vibrate?: number[]; actions?: { action: string; title: string }[] }
 }
 
 export function buildNotification(
@@ -131,6 +133,7 @@ export function buildNotification(
       tag: event.room && (preferences.group || about === 'call') ? `${about}:${event.room}` : event.id,
       renotify: true,
       silent: !preferences.sound,
+      ...(rings && preferences.sound ? { vibrate: [500, 250, 500, 250, 500] } : {}),
       requireInteraction: rings,
       data: { id: event.id, room: event.room, call: rings, url: deepLink(event) },
       ...(rings

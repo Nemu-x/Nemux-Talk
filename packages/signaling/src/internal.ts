@@ -24,7 +24,7 @@ export class InternalSignaling extends Emitter<SignalingEvents> implements Signa
 
   constructor(
     private readonly api: TalkApi,
-    readonly settings: SignalingSettings,
+    public settings: SignalingSettings,
   ) {
     super()
   }

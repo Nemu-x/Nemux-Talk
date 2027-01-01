@@ -57,6 +57,7 @@ describe('parsePush', () => {
     expect(strange.room).toBeNull()
     expect(deepLink(strange)).toBe('app/chats')
     expect(deepLink(event())).toBe('app/chat/abcd1234')
+    expect(deepLink(event({ t: 'call' }))).toBe('app/chat/abcd1234?call=1')
   })
 })
 
@@ -76,6 +77,8 @@ describe('buildNotification', () => {
   it('rings for a call and replaces it with the missed one', () => {
     const call = view({ t: 'call', title: 'Alice would like to talk with you', body: '' }, {}, 1_990_000)
     expect(call.options).toMatchObject({ requireInteraction: true, tag: 'call:abcd1234', body: '' })
+    expect(call.options).toMatchObject({ silent: false, vibrate: expect.any(Array) })
+    expect(view({ t: 'call' }, { sound: false }).options).not.toHaveProperty('vibrate')
     const missed = view({ t: 'missed', title: 'You missed a call from Alice', body: '' })
     expect(missed.options).toMatchObject({ requireInteraction: false, tag: 'call:abcd1234' })
   })

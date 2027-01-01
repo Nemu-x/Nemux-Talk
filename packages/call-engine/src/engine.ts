@@ -1,5 +1,6 @@
 import { CallFlag, Emitter, type IceServer } from '@nemux/shared'
 import type { PeerMessage, Signaling, SignalingUser } from '@nemux/signaling'
+import { type CallStatus, type EndReason, statusOf } from './lifecycle'
 import {
   captureTrack,
   classifyMediaError,
@@ -8,11 +9,22 @@ import {
   screenShareSupported,
   SpeechDetector,
 } from './media'
-import { Peer, type PeerKind } from './peer'
+import { Peer, type PeerKind, type PeerStats as Stats } from './peer'
 
 const RETRY_MS = 10_000
 const DISCONNECT_GRACE_MS = 5000
 const MAX_RESTARTS = 5
+/** Own media that never gets through to the High Performance Backend makes the call mute. */
+const PUBLISH_TIMEOUT_MS = 20_000
+/** Talk pushes calls for 45 seconds; nobody answers much later. */
+const RING_TIMEOUT_MS = 60_000
+/** A client that reconnects leaves and joins again within this time. */
+const LEFT_GRACE_MS = 2000
+const LEFT_CHECKS = 15
+const WATCH_MS = 3000
+/** Checks in a row without any sound before the connection counts as dead. */
+const SILENT_CHECKS = 4
+const MAX_REPAIRS = 3
 const STATE_REPEAT_MS = [0, 1000, 3000, 7000, 15_000]
 
 export interface CallParticipant {
@@ -40,22 +52,29 @@ export interface LocalMedia {
   screenStream: MediaStream | null
 }
 
-export type CallStatus = 'idle' | 'joining' | 'waiting' | 'connected' | 'reconnecting' | 'failed'
-
 export interface CallEvents {
   participants: CallParticipant[]
   local: LocalMedia
   status: CallStatus
   mediaError: MediaError
   forceMuted: void
-  ended: 'left' | 'ended' | 'lost'
+  ended: EndReason
+  /** Somebody else came or went while this side stayed. */
+  joined: CallParticipant
+  departed: CallParticipant
 }
+
+export type PeerStats = Stats & { direction: 'send' | 'receive' }
 
 /** Call endpoints of the Talk API, injected so that the engine is testable without HTTP. */
 export interface CallBackend {
   joinCall(token: string, flags: number, silent: boolean, recordingConsent: boolean): Promise<void>
   updateCallFlags(token: string, flags: number): Promise<void>
   leaveCall(token: string, all: boolean): Promise<void>
+  /** User ids of everybody who is in the call according to the server. */
+  inCall(token: string): Promise<(string | null)[]>
+  /** Creates the session in the conversation again after the server has dropped it. */
+  renewSession(token: string): Promise<void>
 }
 
 export interface JoinOptions {
@@ -63,6 +82,12 @@ export interface JoinOptions {
   video: boolean
   silent?: boolean
   recordingConsent?: boolean
+  /** One-to-one: the call is over when the other person has left. Holds the own user id. */
+  direct?: string
+  /** This side started the call, so it rings at the other one. */
+  outgoing?: boolean
+  /** What the conversation allows this person to send. */
+  may?: { audio: boolean; video: boolean }
 }
 
 const hasStreams = (flags: number) => (flags & (CallFlag.WithAudio | CallFlag.WithVideo)) !== 0
@@ -92,6 +117,19 @@ export class CallEngine extends Emitter<CallEvents> {
   private joinOptions: JoinOptions = { audio: true, video: false }
   private speech = new SpeechDetector()
   private unsubscribe: (() => void)[] = []
+  private online = true
+  private met = false
+  private established = false
+  /** The server has listed this session as part of the call. */
+  private listed = false
+  private leaving: object | null = null
+  private repairs = 0
+  private rejoining = false
+  /** Who was there before an own reconnect, so that nobody seems to come again. */
+  private before = new Set<string>()
+  private watchdog: ReturnType<typeof setInterval> | undefined
+  private ringTimer: ReturnType<typeof setTimeout> | undefined
+  private traffic = new Map<Peer, { received: number; sent: number; silent: number; unsent: number }>()
   /** Serialises handling per peer: an answer must not overtake the offer before it. */
   private chains = new Map<string, Promise<void>>()
 
@@ -127,30 +165,61 @@ export class CallEngine extends Emitter<CallEvents> {
       this.signaling.on('users', (users) => this.reconcile(users)),
       this.signaling.on('message', (message) => this.receive(message)),
       this.signaling.on('callEnded', () => void this.finish('ended')),
-      this.signaling.on('sessionLost', () => void this.finish('lost')),
+      this.signaling.on('sessionLost', (reason) => {
+        // After a long interruption the server has dropped the session, and a new one helps.
+        // A conflict means that another window has taken over.
+        void (reason === 'conflict' ? this.finish('lost') : this.rejoin())
+      }),
       this.signaling.on('sessionChanged', () => void this.rejoin()),
       this.signaling.on('state', (state) => {
-        if (state === 'reconnecting' || state === 'failed') this.setStatus('reconnecting')
-        else if (state === 'connected') this.updateStatus()
+        if (state === 'reconnecting' || state === 'failed') this.online = false
+        else if (state === 'connected') this.online = true
+        this.updateStatus()
       }),
     ]
+    this.online = true
+    this.met = this.established = this.listed = false
+    this.repairs = 0
+    this.before.clear()
     try {
       // A missing camera or microphone is not a reason to refuse the call.
       if (options.audio) await this.capture('audio').catch((error) => this.reportMedia(error))
       if (options.video) await this.capture('video').catch((error) => this.reportMedia(error))
       this.flags = this.currentFlags()
-      await this.backend.joinCall(
-        token,
-        this.flags,
-        options.silent ?? false,
-        options.recordingConsent ?? false,
-      )
-      if (!this.active) return
-      this.setStatus('waiting')
+      await this.enterCall(options.silent ?? false)
+      if (this.token !== token) {
+        // Hung up while the server was still answering.
+        await this.backend.leaveCall(token, false).catch(() => undefined)
+        return
+      }
+      if (options.direct && options.outgoing)
+        this.ringTimer = setTimeout(() => {
+          if (!this.met) void this.finish('timeout')
+        }, RING_TIMEOUT_MS)
+      this.watchdog = setInterval(() => void this.watch(), WATCH_MS)
+      this.setStatus(this.derive())
       this.reconcile(this.signaling.users)
     } catch (error) {
+      if (this.token !== token) return
       this.cleanup()
       throw error
+    }
+  }
+
+  /**
+   * The server forgets the session of a window that slept for a while, or when the same
+   * conversation is opened elsewhere in this browser, and then answers with "not found".
+   */
+  private async enterCall(silent: boolean): Promise<void> {
+    const { token } = this
+    const join = () =>
+      this.backend.joinCall(token, this.flags, silent, this.joinOptions.recordingConsent ?? false)
+    try {
+      await join()
+    } catch (error) {
+      if ((error as { status?: number }).status !== 404 || this.token !== token) throw error
+      await this.backend.renewSession(token)
+      if (this.token === token) await join()
     }
   }
 
@@ -159,7 +228,10 @@ export class CallEngine extends Emitter<CallEvents> {
     const token = this.token
     this.cleanup()
     this.emit('ended', 'left')
-    await this.backend.leaveCall(token, forAll)
+    await this.backend.leaveCall(token, forAll).catch((error: { status?: number }) => {
+      // The server has ended it already.
+      if (error.status !== 404) throw error
+    })
   }
 
   async setAudio(on: boolean): Promise<void> {
@@ -254,23 +326,41 @@ export class CallEngine extends Emitter<CallEvents> {
     this.patch(sessionId, { locallyMuted: muted })
   }
 
-  /** Statistics of every open connection, used for diagnostics and by the media tests. */
-  async stats(): Promise<{ sessionId: string; bytesReceived: number; bytesSent: number; relay: boolean }[]> {
+  /** Statistics of every open connection for the diagnostics. Holds no addresses. */
+  stats(): Promise<PeerStats[]> {
     return Promise.all(
-      [...this.peers.values()].map(async (peer) => {
-        const result = { sessionId: peer.id, bytesReceived: 0, bytesSent: 0, relay: false }
-        const report = await peer.pc.getStats()
-        report.forEach((entry: Record<string, unknown>) => {
-          if (entry.type === 'inbound-rtp') result.bytesReceived += Number(entry.bytesReceived ?? 0)
-          if (entry.type === 'outbound-rtp') result.bytesSent += Number(entry.bytesSent ?? 0)
-          if (entry.type === 'candidate-pair' && entry.state === 'succeeded' && entry.nominated) {
-            const local = report.get(String(entry.localCandidateId)) as { candidateType?: string } | undefined
-            result.relay ||= local?.candidateType === 'relay'
-          }
-        })
-        return result
-      }),
+      [...this.peers.values()].map(async (peer) => ({
+        direction: peer.id === this.signaling.sessionId ? ('send' as const) : ('receive' as const),
+        ...(await peer.stats()),
+      })),
     )
+  }
+
+  /**
+   * A connection can be up and still carry no sound, for example when the other side has
+   * replaced its stream. Nothing reports that, so the received and sent bytes are watched.
+   */
+  private async watch(): Promise<void> {
+    if (this.status !== 'connected' || this.rejoining) return
+    const own = this.signaling.sessionId
+    for (const [id, peer] of [...this.peers]) {
+      if (peer.kind !== 'video' || peer.pc.connectionState !== 'connected') continue
+      const stats = await peer.stats().catch(() => null)
+      if (!stats || this.peers.get(id) !== peer) continue
+      const before = this.traffic.get(peer)
+      const now = { received: stats.audio.received, sent: stats.audio.sent, silent: 0, unsent: 0 }
+      this.traffic.set(peer, now)
+      if (!before) continue
+      const receives = peer.id !== own && this.participants.get(peer.id)?.audio
+      const sends = (peer.id === own || !this.signaling.mcu) && this.audioTrack?.enabled
+      if (receives && now.received === before.received) now.silent = before.silent + 1
+      if (sends && now.sent === before.sent) now.unsent = before.unsent + 1
+      if (now.silent < SILENT_CHECKS && now.unsent < SILENT_CHECKS) continue
+      if (this.repairs >= MAX_REPAIRS) continue
+      this.repairs++
+      if (now.unsent >= SILENT_CHECKS || !this.signaling.mcu) return this.rejoin()
+      this.recover(id, peer)
+    }
   }
 
   // --- local media
@@ -347,22 +437,37 @@ export class CallEngine extends Emitter<CallEvents> {
   // --- participants
 
   private reconcile(users: SignalingUser[]): void {
-    if (!this.active || this.status === 'joining') return
+    if (!this.active || this.status === 'joining' || this.rejoining) return
     const own = this.signaling.sessionId
     const present = new Map(
       users
         .filter((user) => user.inCall && user.sessionId !== own && !user.internal)
         .map((u) => [u.sessionId, u]),
     )
-    for (const sessionId of [...this.participants.keys()]) {
-      if (!present.has(sessionId)) this.removeParticipant(sessionId)
+    const self = users.find((user) => user.sessionId === own)
+    if (self?.inCall) this.listed = true
+    else if (self && this.listed && !this.rejoining) {
+      // A moderator has removed this person from the call, or the server ended it. The news of
+      // an own reconnect can arrive late, so it has to stay true for a moment.
+      this.listed = false
+      this.later(LEFT_GRACE_MS, () => {
+        const now = this.signaling.users.find((user) => user.sessionId === this.signaling.sessionId)
+        if (now && !now.inCall && !this.rejoining) void this.finish('ended')
+      })
     }
+    for (const sessionId of [...this.participants.keys()]) {
+      if (present.has(sessionId)) continue
+      const gone = this.participants.get(sessionId)!
+      this.removeParticipant(sessionId)
+      this.emit('departed', gone)
+    }
+    if (present.size) this.met = true
     if (this.signaling.mcu && present.size && hasStreams(this.flags)) this.publish()
     for (const user of present.values()) {
       const known = this.participants.get(user.sessionId)
       const media = hasStreams(user.inCall)
       if (!known) {
-        this.participants.set(user.sessionId, {
+        const person: CallParticipant = {
           sessionId: user.sessionId,
           nextcloudSessionId: user.nextcloudSessionId,
           userId: user.userId,
@@ -375,7 +480,9 @@ export class CallEngine extends Emitter<CallEvents> {
           locallyMuted: false,
           stream: null,
           screen: null,
-        })
+        }
+        this.participants.set(user.sessionId, person)
+        if (!this.before.has(user.sessionId)) this.emit('joined', person)
         this.connectTo(user)
         this.repeatState(user.sessionId)
         if (this.screenTrack) this.offerScreen(user.sessionId)
@@ -384,8 +491,40 @@ export class CallEngine extends Emitter<CallEvents> {
         this.connectTo(user)
       }
     }
+    if (present.size) this.before.clear()
     this.updateStatus()
     this.emitParticipants()
+    this.checkDeparture()
+  }
+
+  /**
+   * One-to-one only: when the other person is gone, the server decides whether the call is
+   * over. Somebody who reconnects leaves and joins again, so it is asked after a moment.
+   */
+  private checkDeparture(): void {
+    const { direct, outgoing } = this.joinOptions
+    const alone = ![...this.participants.values()].some((person) => person.userId !== direct)
+    if (!direct || !alone || (outgoing && !this.met)) {
+      this.leaving = null
+      return
+    }
+    if (!this.leaving) void this.confirmDeparture((this.leaving = {}))
+  }
+
+  private async confirmDeparture(check: object): Promise<void> {
+    const { token } = this
+    for (let attempt = 0; attempt < LEFT_CHECKS; attempt++) {
+      await new Promise((resolve) => setTimeout(resolve, LEFT_GRACE_MS))
+      if (this.leaving !== check || this.token !== token) return
+      const others = await this.backend.inCall(token).then(
+        (users) => users.filter((user) => user !== this.joinOptions.direct).length,
+        // Without an answer nothing is known, so the call goes on for now.
+        (error: { status?: number }) => (error.status === 404 ? 0 : null),
+      )
+      if (this.leaving !== check || this.token !== token) return
+      if (others === 0) return this.finish('ended')
+    }
+    await this.finish('lost')
   }
 
   private connectTo(user: SignalingUser): void {
@@ -414,14 +553,13 @@ export class CallEngine extends Emitter<CallEvents> {
     const own = this.signaling.sessionId
     const id = key(own, 'video')
     if (this.peers.has(id)) return
-    const start = () => {
-      this.dropPeer(id, false)
-      void this.createPeer(own, 'video', { publisher: true })
-        .start()
-        .catch(() => undefined)
-    }
-    start()
-    this.retry(id, start)
+    const peer = this.createPeer(own, 'video', { publisher: true })
+    void peer.start().catch(() => undefined)
+    // A second offer would meet the half finished connection of the first one in the backend.
+    // Leaving and joining again clears it, and makes the others ask for the new stream.
+    this.later(PUBLISH_TIMEOUT_MS, () => {
+      if (this.peers.get(id) === peer && peer.pc.connectionState !== 'connected') this.recover(id, peer)
+    })
   }
 
   private publishScreen(): void {
@@ -466,6 +604,7 @@ export class CallEngine extends Emitter<CallEvents> {
       nick: this.nick,
       broadcaster: options.broadcaster,
       receive: !options.publisher,
+      may: this.joinOptions.may ?? { audio: true, video: true },
       send: options.receiverOnly
         ? null
         : kind === 'screen'
@@ -516,7 +655,7 @@ export class CallEngine extends Emitter<CallEvents> {
       this.dropPeer(id)
       if (peer.id === this.signaling.sessionId) {
         if (peer.kind === 'screen') this.publishScreen()
-        else this.publish()
+        else void this.rejoin()
       } else if (peer.kind === 'video') {
         this.signaling.requestOffer(peer.id, 'video')
         this.retry(id, () => this.signaling.requestOffer(peer.id, 'video'))
@@ -529,6 +668,7 @@ export class CallEngine extends Emitter<CallEvents> {
 
   private removeParticipant(sessionId: string): void {
     this.participants.delete(sessionId)
+    this.chains.delete(sessionId)
     for (const id of [key(sessionId, 'video'), key(sessionId, 'screen'), key(`out:${sessionId}`, 'screen')]) {
       this.dropPeer(id)
     }
@@ -536,7 +676,10 @@ export class CallEngine extends Emitter<CallEvents> {
 
   private dropPeer(id: string, clearRetry = true): void {
     if (clearRetry) this.clearRetry(id)
-    this.peers.get(id)?.close()
+    const peer = this.peers.get(id)
+    if (!peer) return
+    this.traffic.delete(peer)
+    peer.close()
     this.peers.delete(id)
   }
 
@@ -676,23 +819,31 @@ export class CallEngine extends Emitter<CallEvents> {
   // --- lifecycle
 
   private async rejoin(): Promise<void> {
-    if (!this.active || this.status === 'joining') return
-    this.setStatus('reconnecting')
-    const token = this.token
+    if (!this.active || this.status === 'joining' || this.rejoining) return
+    this.rejoining = true
+    const { token } = this
+    const restarts = new Map(this.restarts)
+    this.before = new Set(this.participants.keys())
     this.closeConnections()
+    this.restarts = restarts
+    this.setStatus('reconnecting')
     try {
       await this.backend.leaveCall(token, false).catch(() => undefined)
-      if (!this.active) return
+      if (this.token !== token) return
       this.flags = this.currentFlags()
-      await this.backend.joinCall(token, this.flags, true, this.joinOptions.recordingConsent ?? false)
-      if (!this.active) return
+      this.listed = false
+      await this.enterCall(true)
+      if (this.token !== token) return
+      this.rejoining = false
       this.reconcile(this.signaling.users)
     } catch {
-      await this.finish('lost')
+      if (this.token === token) await this.finish('lost')
+    } finally {
+      this.rejoining = false
     }
   }
 
-  private async finish(reason: 'ended' | 'lost'): Promise<void> {
+  private async finish(reason: Exclude<EndReason, 'left'>): Promise<void> {
     if (!this.active) return
     const token = this.token
     this.cleanup()
@@ -710,11 +861,15 @@ export class CallEngine extends Emitter<CallEvents> {
     this.participants.clear()
     this.restarts.clear()
     this.chains.clear()
+    this.traffic.clear()
   }
 
   private cleanup(): void {
     this.unsubscribe.forEach((off) => off())
     this.unsubscribe = []
+    clearInterval(this.watchdog)
+    clearTimeout(this.ringTimer)
+    this.leaving = null
     this.closeConnections()
     this.speech.stop()
     for (const track of [this.audioTrack, this.videoTrack, this.screenTrack]) {
@@ -751,15 +906,27 @@ export class CallEngine extends Emitter<CallEvents> {
     this.timers.add(timer)
   }
 
+  private derive() {
+    const publisher = this.signaling.mcu && hasStreams(this.flags) && this.participants.size > 0
+    return statusOf({
+      online: this.online,
+      direct: Boolean(this.joinOptions.direct),
+      outgoing: this.joinOptions.outgoing ?? false,
+      met: this.met,
+      established: this.established,
+      others: [...this.participants.values()].map((participant) => participant.connection),
+      publisher: publisher
+        ? (this.peers.get(key(this.signaling.sessionId, 'video'))?.pc.connectionState ?? 'new')
+        : null,
+      exhausted: [...this.restarts.values()].some((count) => count > MAX_RESTARTS),
+    })
+  }
+
   private updateStatus(): void {
-    if (!this.active || this.status === 'joining') return
-    const states = [...this.participants.values()].map((participant) => participant.connection)
-    if (!states.length) this.setStatus('waiting')
-    else if (states.some((state) => state === 'connected' || state === 'no-media'))
-      this.setStatus('connected')
-    else if ([...this.restarts.values()].some((count) => count > MAX_RESTARTS)) this.setStatus('failed')
-    else if (states.some((state) => state === 'failed' || state === 'disconnected'))
-      this.setStatus('reconnecting')
+    if (!this.active || this.status === 'joining' || this.rejoining) return
+    const status = this.derive()
+    if (status === 'connected') this.established = true
+    this.setStatus(status)
   }
 
   private setStatus(status: CallStatus): void {

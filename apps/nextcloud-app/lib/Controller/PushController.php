@@ -25,9 +25,9 @@ use OCP\AppFramework\Http\Attribute\OpenAPI;
 use OCP\AppFramework\Http\Attribute\UserRateLimit;
 use OCP\AppFramework\Http\DataResponse;
 use OCP\AppFramework\OCSController;
+use OCP\Authentication\Token\IProvider;
 use OCP\IRequest;
 use OCP\ISession;
-use OCP\Server;
 
 /** The subscription of the browser that asks. Nobody can see or change those of others. */
 #[OpenAPI(scope: OpenAPI::SCOPE_IGNORE)]
@@ -43,6 +43,7 @@ class PushController extends OCSController {
 		private Store $store,
 		private Delivery $delivery,
 		private ISession $session,
+		private IProvider $tokens,
 		private ?string $userId,
 	) {
 		parent::__construct(Application::APP_ID, $request);
@@ -161,15 +162,15 @@ class PushController extends OCSController {
 
 	/**
 	 * Id of the session, so that "revoke" in the security settings ends the notifications too.
-	 * There is no public interface for it; the Notifications app does the same. Without the
-	 * id everything else works, and the subscription ends with sign-out or after 60 days.
+	 * Without the id everything else works, and the subscription ends with sign-out or after
+	 * 60 days.
 	 */
 	private function tokenId(): int {
 		try {
 			if ($this->session->get('app_password') !== null) {
 				return (int)$this->session->get('token-id');
 			}
-			return (int)Server::get(\OC\Authentication\Token\IProvider::class)->getToken($this->session->getId())->getId();
+			return $this->tokens->getToken($this->session->getId())->getId();
 		} catch (\Throwable) {
 			return 0;
 		}

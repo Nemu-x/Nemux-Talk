@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import {
-  Hand, MessageCircle, Mic, MicOff, Minimize2, MonitorUp, MonitorX, PhoneOff, SwitchCamera, Video, VideoOff,
-  Volume2, VolumeX,
+  Hand, LayoutGrid, MessageCircle, Mic, MicOff, Minimize2, MonitorUp, MonitorX, PhoneOff, RectangleHorizontal,
+  Signal, SignalLow, SignalMedium, SwitchCamera, Users, Video, VideoOff, Volume2, VolumeX,
 } from '@lucide/vue' // prettier-ignore
 import { type CallParticipant, screenShareSupported } from '@nemux/call-engine'
 import { MODERATOR_TYPES, Permission } from '@nemux/shared'
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { formatDuration, t } from '../i18n'
 import { services } from '../lib/services'
@@ -13,52 +13,74 @@ import { isGroup } from '../lib/urls'
 import { useCall } from '../stores/call'
 import { useSettings } from '../stores/settings'
 import AvatarImage from './AvatarImage.vue'
+import RemoteAudio from './RemoteAudio.vue'
 import VideoTile from './VideoTile.vue'
 
 const call = useCall()
 const settings = useSettings()
 const router = useRouter()
+const { features } = services().config
 const now = ref(Date.now())
 const soundBlocked = ref(false)
 const cameras = ref(0)
 const timer = setInterval(() => (now.value = Date.now()), 1000)
 
 const shared = computed(() => call.participants.find((person) => person.screen))
+const showPeople = ref(false)
+const layout = ref<'grid' | 'speaker'>('grid')
+/** Stays with the last one who spoke, so that the picture does not jump in every pause. */
+const speaker = ref('')
+watch(
+  () => call.participants.find((person) => person.speaking)?.sessionId,
+  (id) => {
+    if (id) speaker.value = id
+  },
+)
 /** The most recent speakers come first, so they stay visible in large calls. */
-const people = computed(() => [...call.participants].sort((a, b) => Number(b.speaking) - Number(a.speaking)))
-const columns = computed(() => Math.ceil(Math.sqrt(Math.min(people.value.length, 16))) || 1)
-const statusText = computed(() => {
-  if (call.status === 'connected' && call.startedAt) {
-    return formatDuration((now.value - call.startedAt) / 1000)
-  }
-  // Somebody is there already, only the media is missing.
-  if (call.status === 'waiting' && call.participants.length) return t('call.status.connecting')
-  return t(`call.status.${call.status === 'idle' ? 'joining' : call.status}`)
+const people = computed(() => {
+  const all = [...call.participants]
+  if (all.length > 16 || layout.value === 'speaker')
+    all.sort((a, b) => Number(b.sessionId === speaker.value) - Number(a.sessionId === speaker.value))
+  return layout.value === 'speaker' ? all.slice(0, 1) : all
 })
+const columns = computed(() => Math.ceil(Math.sqrt(Math.min(people.value.length, 16))) || 1)
+const ringing = computed(() => call.status === 'ringing')
+const statusText = computed(() =>
+  call.status === 'connected' && call.startedAt
+    ? formatDuration((now.value - call.startedAt) / 1000)
+    : t(`call.status.${call.status === 'idle' ? 'joining' : call.status}`),
+)
+
+// --- quality of the connection, from the lost packets and the delay
+const quality = ref<'good' | 'medium' | 'low' | null>(null)
+let last = { lost: 0, packets: 0 }
+async function measure() {
+  const stats = (await call.engine?.stats().catch(() => null)) ?? []
+  if (call.status !== 'connected' || !stats.length) {
+    quality.value = null
+    return
+  }
+  const received = stats.filter((item) => item.direction === 'receive')
+  const sum = (pick: (item: (typeof stats)[number]) => number) =>
+    received.reduce((total, item) => total + pick(item), 0)
+  const current = { lost: sum((item) => item.lost), packets: sum((i) => i.audio.packets + i.video.packets) }
+  const [lost, packets] = [current.lost - last.lost, current.packets - last.packets]
+  last = current
+  const loss = packets > 0 && lost > 0 ? lost / (lost + packets) : 0
+  const delay = Math.max(0, ...stats.map((item) => item.roundTripMs ?? 0))
+  quality.value = loss > 0.08 || delay > 600 ? 'low' : loss > 0.025 || delay > 300 ? 'medium' : 'good'
+}
+const measuring = setInterval(() => void measure(), 4000)
 const may = (permission: number) => ((call.room?.permissions ?? 0) & permission) !== 0
 const canEndAll = computed(
   () => call.room && isGroup(call.room) && MODERATOR_TYPES.includes(call.room.participantType),
 )
 const nameOf = (person: CallParticipant) => person.name || t('common.unknown')
 
-const elements = new Map<string, HTMLAudioElement>()
-function bindAudio(element: unknown, person: CallParticipant) {
-  if (!(element instanceof HTMLAudioElement)) {
-    elements.delete(person.sessionId)
-    return
-  }
-  elements.set(person.sessionId, element)
-  if (element.srcObject === person.stream || !person.stream) return
-  element.srcObject = person.stream
-  const sink = settings.values.outputDeviceId
-  if (sink && 'setSinkId' in element) void element.setSinkId(sink).catch(() => undefined)
-  element.play().catch((error: DOMException) => {
-    if (error.name === 'NotAllowedError') soundBlocked.value = true
-  })
-}
-async function unlock() {
-  await Promise.allSettled([...elements.values()].map((element) => element.play()))
+const sounds = useTemplateRef<InstanceType<typeof RemoteAudio>[]>('sounds')
+function unlock() {
   soundBlocked.value = false
+  sounds.value?.forEach((item) => void item.play())
 }
 
 // A sleeping phone would suspend the page and with it the call.
@@ -78,6 +100,7 @@ onMounted(async () => {
 })
 onBeforeUnmount(() => {
   clearInterval(timer)
+  clearInterval(measuring)
   removeEventListener('beforeunload', beforeUnload)
   document.removeEventListener('visibilitychange', keepAwake)
   void wakeLock?.release()
@@ -95,12 +118,14 @@ function openChat() {
     :aria-label="t('call.audio')"
     data-testid="call"
   >
-    <audio
+    <RemoteAudio
       v-for="person in call.participants"
       :key="person.sessionId"
-      :ref="(el) => bindAudio(el, person)"
-      autoplay
+      ref="sounds"
+      :stream="person.stream"
       :muted="person.locallyMuted"
+      :sink="settings.values.outputDeviceId"
+      @blocked="soundBlocked = true"
     />
 
     <button v-if="call.minimized" class="bar" @click="call.minimized = false">
@@ -115,10 +140,40 @@ function openChat() {
             {{ statusText }}
           </p>
         </div>
+        <span
+          v-if="quality"
+          class="quality"
+          :class="quality"
+          role="img"
+          :aria-label="t(`call.quality.${quality}`)"
+          :title="t(`call.quality.${quality}`)"
+        >
+          <component
+            :is="quality === 'good' ? Signal : quality === 'medium' ? SignalMedium : SignalLow"
+            :size="20"
+          />
+        </span>
+        <button
+          v-if="call.participants.length > 1"
+          class="icon-btn"
+          :aria-label="t(layout === 'grid' ? 'call.layoutSpeaker' : 'call.layoutGrid')"
+          @click="layout = layout === 'grid' ? 'speaker' : 'grid'"
+        >
+          <component :is="layout === 'grid' ? RectangleHorizontal : LayoutGrid" :size="20" />
+        </button>
+        <button
+          class="icon-btn"
+          :aria-label="t('info.participants')"
+          :aria-pressed="showPeople"
+          data-testid="call-people"
+          @click="showPeople = !showPeople"
+        >
+          <Users :size="20" />
+        </button>
         <button class="icon-btn" :aria-label="t('call.chat')" @click="openChat">
           <MessageCircle :size="21" />
         </button>
-        <button class="icon-btn" :aria-label="t('call.minimize')" @click="call.minimized = true">
+        <button class="icon-btn" :aria-label="t('call.minimize')" data-testid="call-minimize" @click="call.minimized = true">
           <Minimize2 :size="20" />
         </button>
       </header>
@@ -158,8 +213,26 @@ function openChat() {
           </VideoTile>
           <div v-if="!people.length && call.room" class="alone">
             <AvatarImage :room="call.room" :size="120" />
+            <p v-if="ringing" class="calling">{{ t('call.status.ringing') }}</p>
           </div>
         </div>
+        <aside v-if="showPeople" class="people" :aria-label="t('info.participants')">
+          <ul class="list">
+            <li class="person">
+              <AvatarImage :user-id="services().user.id" :name="services().user.displayName" :size="34" />
+              <span class="grow ellipsis">{{ t('common.you') }}</span>
+              <component :is="call.local.audio ? Mic : MicOff" :size="17" />
+              <component :is="call.local.video ? Video : VideoOff" :size="17" />
+            </li>
+            <li v-for="person in call.participants" :key="person.sessionId" class="person">
+              <AvatarImage :user-id="person.userId" :name="nameOf(person)" :size="34" />
+              <span class="grow ellipsis">{{ nameOf(person) }}</span>
+              <Hand v-if="person.handRaised" :size="17" />
+              <component :is="person.audio ? Mic : MicOff" :size="17" />
+              <component :is="person.video ? Video : VideoOff" :size="17" />
+            </li>
+          </ul>
+        </aside>
         <VideoTile
           class="self"
           :stream="call.local.screen ? call.local.screenStream : call.local.stream"
@@ -185,7 +258,7 @@ function openChat() {
           <component :is="call.local.audio ? Mic : MicOff" :size="23" />
         </button>
         <button
-          v-if="may(Permission.PublishVideo)"
+          v-if="features.videoCalls && may(Permission.PublishVideo)"
           class="control"
           :class="{ off: !call.local.video }"
           :aria-label="t(call.local.video ? 'call.cameraOff' : 'call.cameraOn')"
@@ -203,7 +276,7 @@ function openChat() {
           <SwitchCamera :size="22" />
         </button>
         <button
-          v-if="screenShareSupported() && may(Permission.PublishScreen)"
+          v-if="features.screenShare && screenShareSupported() && may(Permission.PublishScreen)"
           class="control"
           :aria-label="t(call.local.screen ? 'call.stopShare' : 'call.share')"
           @click="call.toggleScreen"
@@ -211,6 +284,7 @@ function openChat() {
           <component :is="call.local.screen ? MonitorX : MonitorUp" :size="22" />
         </button>
         <button
+          v-if="!ringing"
           class="control"
           :aria-pressed="call.handRaised"
           :aria-label="t(call.handRaised ? 'call.lowerHand' : 'call.raiseHand')"
@@ -220,7 +294,7 @@ function openChat() {
         </button>
         <button
           class="control end"
-          :aria-label="t('call.leave')"
+          :aria-label="t(ringing ? 'common.cancel' : 'call.leave')"
           data-testid="leave-call"
           @click="call.leave()"
         >
@@ -296,7 +370,36 @@ header {
 }
 .alone {
   display: grid;
-  place-items: center;
+  place-content: center;
+  justify-items: center;
+  gap: 18px;
+}
+.calling {
+  font-size: 1.15em;
+  color: #c3cbdd;
+}
+.quality.good {
+  color: #4cc98a;
+}
+.quality.medium {
+  color: #f2c14e;
+}
+.quality.low {
+  color: #ff6b79;
+}
+.people {
+  width: min(280px, 80vw);
+  padding: 8px;
+  overflow-y: auto;
+  border-radius: 16px;
+  background: #151c2b;
+}
+.person {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 46px;
+  padding: 0 8px;
 }
 .self {
   position: absolute;
@@ -343,6 +446,12 @@ footer {
 @media (max-width: 767px) and (orientation: portrait) {
   .stage.sharing {
     flex-direction: column;
+  }
+  .people {
+    position: absolute;
+    z-index: 2;
+    inset-block: 0;
+    inset-inline-end: 12px;
   }
   .grid {
     grid-template-columns: repeat(min(var(--columns), 2), minmax(0, 1fr));

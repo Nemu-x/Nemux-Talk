@@ -11,6 +11,8 @@ export interface PeerOptions {
   /** Tracks sent to the other side; null keeps the m-line open for a later replaceTrack(). */
   send: { audio: MediaStreamTrack | null; video: MediaStreamTrack | null } | null
   receive: boolean
+  /** The backend refuses a whole offer when one section of it is not allowed. */
+  may?: { audio: boolean; video: boolean }
   broadcaster?: string
   nick?: string
   relayOnly?: boolean
@@ -21,6 +23,18 @@ export interface PeerEvents {
   stream: MediaStream
   state: RTCPeerConnectionState
   status: { type: string; payload?: unknown }
+}
+
+/** Counters of one connection. Deliberately without addresses, keys or session ids. */
+export interface PeerStats {
+  kind: PeerKind
+  connection: RTCPeerConnectionState
+  ice: RTCIceConnectionState
+  relay: boolean
+  audio: { received: number; sent: number; packets: number; energy: number }
+  video: { received: number; sent: number; packets: number }
+  lost: number
+  roundTripMs: number | null
 }
 
 interface Description {
@@ -58,7 +72,8 @@ export class Peer extends Emitter<PeerEvents> {
       iceTransportPolicy: options.relayOnly ? 'relay' : 'all',
     })
     this.pc.onicecandidate = ({ candidate }) => {
-      if (!candidate || this.closed) return
+      // Firefox ends the list with an empty candidate that other clients cannot read.
+      if (!candidate?.candidate || this.closed) return
       const { candidate: line, sdpMid, sdpMLineIndex } = candidate
       // The nesting is historical and required by the mobile clients.
       this.signal('candidate', { candidate: { candidate: line, sdpMid, sdpMLineIndex } })
@@ -78,9 +93,11 @@ export class Peer extends Emitter<PeerEvents> {
       for (const kind of ['audio', 'video'] as const) {
         // A screen without captured audio has no use for an audio section.
         if (this.kind === 'screen' && kind === 'audio' && !this.options.send?.audio) continue
+        const sends = this.options.send !== null && (this.options.may?.[kind] ?? true)
+        if (!sends && !this.options.receive) continue
         const track = this.options.send?.[kind] ?? null
         const sender = this.pc.addTransceiver(track ?? kind, {
-          direction: direction(this.options.send !== null),
+          direction: direction(sends),
           streams: this.options.send ? [this.localStream] : [],
         }).sender
         if (kind === 'audio') this.audioSender = sender
@@ -128,6 +145,40 @@ export class Peer extends Emitter<PeerEvents> {
   async replaceTrack(kind: 'audio' | 'video', track: MediaStreamTrack | null): Promise<void> {
     if (this.options.send) this.options.send[kind] = track
     await (kind === 'audio' ? this.audioSender : this.videoSender)?.replaceTrack(track)
+  }
+
+  async stats(): Promise<PeerStats> {
+    const result: PeerStats = {
+      kind: this.kind,
+      connection: this.pc.connectionState,
+      ice: this.pc.iceConnectionState,
+      relay: false,
+      audio: { received: 0, sent: 0, packets: 0, energy: 0 },
+      video: { received: 0, sent: 0, packets: 0 },
+      lost: 0,
+      roundTripMs: null,
+    }
+    const report = await this.pc.getStats()
+    report.forEach((entry: Record<string, unknown>) => {
+      const part = entry.kind === 'video' ? result.video : result.audio
+      if (entry.type === 'inbound-rtp') {
+        part.received += Number(entry.bytesReceived ?? 0)
+        part.packets += Number(entry.packetsReceived ?? 0)
+        result.lost += Number(entry.packetsLost ?? 0)
+        if (entry.kind === 'audio') result.audio.energy += Number(entry.totalAudioEnergy ?? 0)
+      }
+      if (entry.type === 'outbound-rtp') {
+        part.sent += Number(entry.bytesSent ?? 0)
+        part.packets += Number(entry.packetsSent ?? 0)
+      }
+      if (entry.type === 'candidate-pair' && entry.state === 'succeeded' && entry.nominated) {
+        const local = report.get(String(entry.localCandidateId)) as { candidateType?: string } | undefined
+        result.relay ||= local?.candidateType === 'relay'
+        if (typeof entry.currentRoundTripTime === 'number')
+          result.roundTripMs = Math.round(entry.currentRoundTripTime * 1000)
+      }
+    })
+    return result
   }
 
   sendStatus(type: string, payload?: unknown): void {

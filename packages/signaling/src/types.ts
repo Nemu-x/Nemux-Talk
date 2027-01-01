@@ -41,7 +41,7 @@ export interface SignalingEvents {
 
 export interface Signaling extends Emitter<SignalingEvents> {
   readonly kind: 'internal' | 'external'
-  readonly settings: SignalingSettings
+  settings: SignalingSettings
   readonly sessionId: string
   readonly users: SignalingUser[]
   /** True when media flows through the High Performance Backend (SFU). */

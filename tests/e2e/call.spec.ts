@@ -1,6 +1,15 @@
 import { type Browser, expect, type Page, test } from '@playwright/test'
-import { expectMedia, media, signIn, watchCalls } from '../support/browser'
-import { Client, ROOT } from '../support/nextcloud'
+import {
+  expectMedia,
+  expectPlayback,
+  expectSilence,
+  expectSound,
+  media,
+  openTracks,
+  signIn,
+  watchCalls,
+} from '../support/browser'
+import { Client, ROOT, sql } from '../support/nextcloud'
 
 /** Runs with peer connections, with the High Performance Backend, and through TURN only. */
 const RELAY = process.env.NEMUX_RELAY_ONLY === '1'
@@ -39,13 +48,13 @@ test('connects two people with sound and picture', async ({ browser }) => {
   await callee.getByTestId('toggle-video').click()
   await expectMedia(caller, ['video'])
 
+  // The one who stays is told, and nothing of the call goes on in secret.
   await callee.getByTestId('leave-call').click()
   await expect(callee.getByTestId('call')).toHaveCount(0)
-  await expect(caller.getByTestId('tile').filter({ hasText: 'Bob Example' })).toHaveCount(0, {
-    timeout: 30_000,
-  })
-  await caller.getByTestId('leave-call').click()
+  await expect(caller.getByTestId('call-ended')).toHaveAttribute('data-reason', 'ended')
   await expect(caller.getByTestId('call')).toHaveCount(0)
+  await expect(caller.getByTestId('call-ended')).toHaveCount(0)
+  expect(await openTracks(caller)).toBe(0)
   await close(caller, callee)
 })
 
@@ -63,6 +72,15 @@ test('connects a group, also somebody who comes later', async ({ browser }) => {
   await expect(late.getByTestId('tile')).toHaveCount(3, { timeout: 30_000 })
   await expectMedia(late, ['audio'])
   for (const page of pages) await expectMedia(page, ['video'])
+
+  // Somebody who leaves does not end a group call, not even for the last one.
+  await late.getByTestId('leave-call').click()
+  await expect(pages[0]!.getByTestId('tile')).toHaveCount(2)
+  await expectSound(pages[0]!)
+  await pages[1]!.getByTestId('leave-call').click()
+  await expect(pages[0]!.getByTestId('tile')).toHaveCount(1)
+  await pages[0]!.waitForTimeout(5000)
+  await expect(status(pages[0]!)).toHaveAttribute('data-status', 'waiting')
   await close(...pages, late)
 })
 
@@ -79,7 +97,94 @@ test('works together with the web client of Talk', async ({ browser }) => {
   await expect(status(nemux)).toHaveAttribute('data-status', 'connected', { timeout: 45_000 })
   await expectMedia(nemux, ['audio'])
   await expectMedia(talk, ['audio', 'video'])
+
+  await talk.locator('.leave-call, #call_button, button.error').first().click()
+  await expect(nemux.getByTestId('call-ended')).toHaveAttribute('data-reason', 'ended', { timeout: 30_000 })
+  expect(await openTracks(nemux)).toBe(0)
   await close(talk, nemux)
+})
+
+/** Alice calls Bob without pictures, and they hear each other. */
+async function voiceCall(browser: Browser): Promise<[Page, Page]> {
+  const { token } = await alice.api.createOneToOne('bob')
+  const caller = await open(browser, 'alice', `app/chat/${token}`)
+  const callee = await open(browser, 'bob', 'app/chats')
+  await caller.getByTestId('call-audio').click()
+  await expect(status(caller)).toHaveAttribute('data-status', 'ringing')
+  await expect(callee.getByTestId('incoming-call')).toBeVisible({ timeout: 45_000 })
+  await callee.getByTestId('accept-call').click()
+  for (const page of [caller, callee]) {
+    await expectSound(page)
+    await expectPlayback(page)
+    await expect(status(page)).toHaveAttribute('data-status', 'connected')
+  }
+  return [caller, callee]
+}
+
+test('mutes, unmutes and changes the microphone', async ({ browser }) => {
+  const [caller, callee] = await voiceCall(browser)
+  await caller.getByTestId('toggle-audio').click()
+  await expectSilence(callee)
+  await expectSound(caller)
+  await caller.getByTestId('toggle-audio').click()
+  await expectSound(callee)
+
+  await caller.getByTestId('call-minimize').click()
+  await caller.getByTestId('nav-settings').click()
+  const microphone = caller.getByTestId('microphone')
+  await microphone.selectOption({ index: (await microphone.locator('option').count()) - 1 })
+  await expectSound(callee)
+  await caller.close()
+  await expect(callee.getByTestId('call-ended')).toHaveAttribute('data-reason', 'ended', { timeout: 60_000 })
+  await close(caller, callee)
+})
+
+test('comes back after the network was gone for a moment', async ({ browser }) => {
+  const [caller, callee] = await voiceCall(browser)
+  await callee.context().setOffline(true)
+  await callee.waitForTimeout(8000)
+  await callee.context().setOffline(false)
+  for (const page of [caller, callee]) {
+    await expect(status(page)).toHaveAttribute('data-status', 'connected', { timeout: 45_000 })
+    await expectSound(page)
+  }
+  await caller.getByTestId('leave-call').click()
+  await expect(callee.getByTestId('call-ended')).toBeVisible()
+  await close(caller, callee)
+})
+
+test('joins again when the server has dropped the session', async ({ browser }) => {
+  const { token } = await alice.api.createOneToOne('bob')
+  const page = await open(browser, 'alice', `app/chat/${token}`)
+  await expect(page.getByTestId('call-audio')).toBeVisible()
+  await expect.poll(() => sql("SELECT count(*) FROM oc_talk_sessions")).not.toBe('0')
+  sql('DELETE FROM oc_talk_sessions')
+  await page.getByTestId('call-audio').click()
+  await expect(status(page)).toHaveAttribute('data-status', 'ringing')
+  await expect(page.locator('.toast.error')).toHaveCount(0)
+  await page.getByTestId('leave-call').click()
+  await close(page)
+})
+
+test('stops ringing when the caller gives up, and can be declined', async ({ browser }) => {
+  const { token } = await alice.api.createOneToOne('bob')
+  const caller = await open(browser, 'alice', `app/chat/${token}`)
+  const callee = await open(browser, 'bob', 'app/chats')
+  await caller.getByTestId('call-audio').click()
+  const incoming = callee.getByTestId('incoming-call')
+  await expect(incoming).toBeVisible({ timeout: 45_000 })
+  await expect(incoming).toBeFocused()
+  await caller.getByTestId('leave-call').click()
+  await expect(incoming).toHaveCount(0)
+  await expect(callee.locator('.toast')).toContainText('Missed call')
+
+  await caller.getByTestId('call-audio').click()
+  await expect(incoming).toBeVisible({ timeout: 45_000 })
+  await callee.getByTestId('decline-call').click()
+  await expect(incoming).toHaveCount(0)
+  await expect(status(caller)).toHaveAttribute('data-status', 'ringing')
+  await caller.getByTestId('leave-call').click()
+  await close(caller, callee)
 })
 
 test('goes on without a microphone', async ({ browser }) => {

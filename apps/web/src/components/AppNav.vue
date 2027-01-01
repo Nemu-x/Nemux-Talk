@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { MessageCircle, Phone, Settings, Users } from '@lucide/vue'
+import { Cloud, MessageCircle, Phone, Settings, SquareArrowOutUpRight, Users } from '@lucide/vue'
 import { computed } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import { t } from '../i18n'
+import { services } from '../lib/services'
+import { useCall } from '../stores/call'
 import { useRooms } from '../stores/rooms'
 
 const rooms = useRooms()
@@ -15,6 +17,21 @@ const items = [
 ]
 /** An open conversation uses the whole screen of a phone. */
 const inChat = computed(() => route.name === 'chat')
+/** Built from the root the server reports, so they also work in a folder and without rewriting. */
+const { config, session } = services()
+const outside = [
+  { name: 'nextcloud', icon: Cloud, href: `${config.nextcloudRoot}/` },
+  { name: 'officialTalk', icon: SquareArrowOutUpRight, href: session.url('/apps/spreed/') },
+]
+const call = useCall()
+async function open(event: MouseEvent, href: string) {
+  // A new tab leaves the call alone.
+  if (!call.active || event.ctrlKey || event.metaKey || event.shiftKey) return
+  event.preventDefault()
+  if (!confirm(t('nav.leaveCall'))) return
+  await call.leave()
+  location.assign(href)
+}
 const isCurrent = (name: string) => route.name === name || (name === 'chats' && inChat.value)
 </script>
 
@@ -36,6 +53,17 @@ const isCurrent = (name: string) => route.name === name || (name === 'chats' && 
       </span>
       <span class="label">{{ t(`nav.${item.name}`) }}</span>
     </RouterLink>
+    <a
+      v-for="item in outside"
+      :key="item.name"
+      class="outside"
+      :href="item.href"
+      :data-testid="`nav-${item.name}`"
+      @click="open($event, item.href)"
+    >
+      <component :is="item.icon" :size="21" aria-hidden="true" />
+      <span class="label">{{ t(`nav.${item.name}`) }}</span>
+    </a>
   </nav>
 </template>
 
@@ -64,6 +92,9 @@ a:hover {
 a.current {
   color: var(--link);
   font-weight: 600;
+}
+a.outside:not(a.outside + a.outside) {
+  margin-top: auto;
 }
 .label {
   font-size: 11px;
@@ -97,6 +128,9 @@ a.current {
       max(8px, env(safe-area-inset-left));
     border-top: 1px solid var(--line);
     background: var(--surface);
+  }
+  .outside {
+    display: none;
   }
   nav.in-chat {
     display: none;

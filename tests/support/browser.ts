@@ -46,7 +46,15 @@ export async function watchCalls(context: BrowserContext, relayOnly = false): Pr
       found.analyser.getFloatTimeDomainData(samples)
       return Math.sqrt(samples.reduce((sum, value) => sum + value * value, 0) / samples.length)
     }
+    const opened: MediaStreamTrack[] = []
+    const capture = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices)
+    navigator.mediaDevices.getUserMedia = async (constraints) => {
+      const stream = await capture(constraints)
+      opened.push(...stream.getTracks())
+      return stream
+    }
     Object.assign(window, {
+      openTracks: () => opened.filter((track) => track.readyState === 'live').length,
       receivedMedia: async () => {
         const total = { audio: 0, video: 0, energy: 0, level: 0, relayed: false }
         for (const connection of all) {
@@ -84,6 +92,10 @@ export interface Media {
 }
 export const media = (page: Page): Promise<Media> =>
   page.evaluate(() => (window as unknown as { receivedMedia: () => Promise<Media> }).receivedMedia())
+
+/** Cameras and microphones that the page still uses. */
+export const openTracks = (page: Page): Promise<number> =>
+  page.evaluate(() => (window as unknown as { openTracks: () => number }).openTracks())
 
 /** Media flows when the counters keep growing, not when a connection claims to exist. */
 export async function expectMedia(page: Page, kinds: ('audio' | 'video')[]): Promise<void> {

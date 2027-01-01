@@ -3,6 +3,7 @@ import { savePreferences } from '@nemux/notifications'
 import { defineStore } from 'pinia'
 import { computed, reactive, ref, watch, watchEffect } from 'vue'
 import { direction, hourCycle, languagePreference, locale } from '../i18n'
+import { defaultSounds, RINGTONES, SOUNDS, type SoundSettings } from '../lib/sounds'
 
 /** Appearance and device choices. Nothing in here identifies a person or grants access. */
 const KEY = 'nemux-talk:settings'
@@ -17,6 +18,10 @@ const defaults = {
   hourCycle: 'auto' as 'auto' | 'h23' | 'h12',
   outputDeviceId: '',
   devices: { videoQuality: 'medium' } as DevicePreferences,
+  /** Whether the microphone and the camera are on when a call begins. */
+  startMuted: false,
+  startWithCamera: false,
+  sounds: defaultSounds as SoundSettings,
 }
 export type Settings = typeof defaults
 
@@ -32,6 +37,14 @@ export function readSettings(raw: string | null): Settings {
   }
   if (!['system', 'light', 'dark', 'amoled'].includes(result.theme)) result.theme = 'system'
   if (!/^(#[0-9a-f]{6})?$/i.test(result.accent)) result.accent = ''
+  const sounds: Partial<SoundSettings> = result.sounds ?? {}
+  const volume = Number(sounds.volume ?? defaultSounds.volume)
+  result.sounds = {
+    volume: Number.isFinite(volume) ? Math.min(1, Math.max(0, volume)) : defaultSounds.volume,
+    ringtone: RINGTONES.find((name) => name === sounds.ringtone) ?? defaultSounds.ringtone,
+    vibrate: sounds.vibrate !== false,
+    off: SOUNDS.filter((name) => Array.isArray(sounds.off) && sounds.off.includes(name)),
+  }
   result.fontSize = Math.min(22, Math.max(12, result.fontSize))
   return result
 }

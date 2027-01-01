@@ -315,6 +315,17 @@ export class TalkApi {
     await this.http.ocs('POST', V4 + path`/call/${token}`, { body: { flags, silent, recordingConsent } })
   }
 
+  /** Who is in the call. User ids only; guests are null. */
+  async usersInCall(token: string): Promise<(string | null)[]> {
+    const { data } = await this.http.ocs<{ actorType?: string; actorId?: string }[]>(
+      'GET',
+      V4 + path`/call/${token}`,
+    )
+    return Array.isArray(data)
+      ? data.map((peer) => (peer.actorType === 'users' && peer.actorId ? peer.actorId : null))
+      : []
+  }
+
   async updateCallFlags(token: string, flags: number): Promise<void> {
     await this.http.ocs('PUT', V4 + path`/call/${token}`, { body: { flags } })
   }

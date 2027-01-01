@@ -1,15 +1,18 @@
 <script setup lang="ts">
-import { Circle, CircleCheck } from '@lucide/vue'
+import { Circle, CircleCheck, Play } from '@lucide/vue'
 import { captureTrack, iceServers } from '@nemux/call-engine'
 import { computed, onBeforeUnmount, onMounted, reactive, ref, shallowRef, useTemplateRef } from 'vue'
 import { useRouter } from 'vue-router'
 import AvatarImage from '../components/AvatarImage.vue'
 import { formatDateTime, languages, t } from '../i18n'
+import { type Report, report } from '../lib/diagnostics'
 import { errorText } from '../lib/errors'
 import { services } from '../lib/services'
 import { useCall } from '../stores/call'
 import { usePush } from '../stores/push'
+import { RINGTONES, type SoundName, SOUNDS } from '../lib/sounds'
 import { useSettings } from '../stores/settings'
+import { useSounds } from '../stores/sounds'
 import { useUi } from '../stores/ui'
 
 const { api, capabilities, config, http, session, user } = services()
@@ -17,11 +20,12 @@ const settings = useSettings()
 const push = usePush()
 const call = useCall()
 const ui = useUi()
+const sounds = useSounds()
 const router = useRouter()
 const version = __APP_VERSION__
 const build = __BUILD_COMMIT__
 const source = 'https://github.com/Nemu-x/Nemux-Talk'
-const sections = ['account', 'appearance', 'notifications', 'calls', 'privacy', 'about'] as const
+const sections = ['account', 'appearance', 'notifications', 'sounds', 'calls', 'privacy', 'diagnostics', 'about'] as const // prettier-ignore
 const languageName = (code: string) => new Intl.DisplayNames([code], { type: 'language' }).of(code) ?? code
 
 async function attempt(action: () => Promise<unknown>) {
@@ -40,6 +44,7 @@ const setStatus = (statusType: string) =>
   attempt(async () => {
     await http.ocs('PUT', `${STATUS}/status`, { body: { statusType } })
     status.value = statusType
+    sounds.statusChanged(statusType)
   })
 async function logout() {
   await call.leave()
@@ -71,6 +76,7 @@ async function clearData() {
 const devices = shallowRef<MediaDeviceInfo[]>([])
 const ofKind = (kind: MediaDeviceKind) =>
   devices.value.filter((device) => device.kind === kind && device.deviceId)
+const canVibrate = 'vibrate' in navigator
 const canSelectOutput = 'setSinkId' in HTMLMediaElement.prototype
 const preview = useTemplateRef<HTMLVideoElement>('preview')
 const testing = shallowRef<MediaStreamTrack[]>([])
@@ -125,7 +131,46 @@ function setDevice(key: 'audioDeviceId' | 'videoDeviceId', event: Event) {
     [key]: id || undefined,
     ...(key === 'videoDeviceId' ? { facingMode: undefined } : {}),
   }
+  if (call.active) void call.switchDevice(key === 'audioDeviceId' ? 'audio' : 'video')
 }
+
+// --- sounds
+const soundOn = (name: SoundName) => !settings.values.sounds.off.includes(name)
+function setSound(name: SoundName, on: boolean) {
+  const off = settings.values.sounds.off.filter((item) => item !== name)
+  settings.values.sounds.off = on ? off : [...off, name]
+}
+/** A tone from the chosen speaker, which the sounds of the system do not use. */
+async function testSpeaker() {
+  const context = new AudioContext()
+  const [tone, volume, target] = [
+    context.createOscillator(),
+    context.createGain(),
+    context.createMediaStreamDestination(),
+  ]
+  volume.gain.value = 0.25 * settings.values.sounds.volume
+  tone.connect(volume).connect(target)
+  const audio = new Audio()
+  audio.srcObject = target.stream
+  if (canSelectOutput && settings.values.outputDeviceId)
+    await audio.setSinkId(settings.values.outputDeviceId).catch(() => undefined)
+  tone.start()
+  await audio.play().catch(() => undefined)
+  setTimeout(() => {
+    audio.srcObject = null
+    void context.close()
+  }, 900)
+}
+
+// --- diagnostics
+const diagnostics = shallowRef<Report | null>(null)
+const diagnosticsText = computed(() => JSON.stringify(diagnostics.value, null, 2))
+const createReport = () => attempt(async () => (diagnostics.value = await report()))
+const copyReport = () =>
+  attempt(async () => {
+    await navigator.clipboard.writeText(diagnosticsText.value)
+    ui.toast(t('settings.diagnostics.copied'))
+  })
 
 // --- network test: gathers candidates with the servers that Talk would use
 const network = ref<Record<string, boolean> | null>(null)
@@ -353,12 +398,62 @@ const isOn = (event: Event) => (event.target as HTMLInputElement).checked
       <p class="small muted">{{ t('settings.push.separate') }}</p>
     </section>
 
+    <section id="sounds">
+      <h2>{{ t('settings.sounds') }}</h2>
+      <p v-if="!config.features.sounds" class="muted">{{ t('settings.sounds.disabled') }}</p>
+      <template v-else>
+        <label class="option"
+          ><span>{{ t('settings.volume') }}</span
+          ><input v-model.number="settings.values.sounds.volume" type="range" min="0" max="1" step="0.05"
+        /></label>
+        <label class="option"
+          ><span>{{ t('settings.ringtone') }}</span>
+          <select v-model="settings.values.sounds.ringtone" class="field" data-testid="ringtone">
+            <option v-for="name in RINGTONES" :key="name" :value="name">
+              {{ t(`settings.ringtone.${name}`) }}
+            </option>
+          </select>
+        </label>
+        <div v-for="name in SOUNDS" :key="name" class="option">
+          <label class="grow" :for="`sound-${name}`">{{ t(`settings.sound.${name}`) }}</label>
+          <button
+            class="icon-btn"
+            :aria-label="t('settings.sound.play', { name: t(`settings.sound.${name}`) })"
+            :data-testid="`play-${name}`"
+            @click="sounds.play(name, true)"
+          >
+            <Play :size="18" />
+          </button>
+          <input
+            :id="`sound-${name}`"
+            type="checkbox"
+            :checked="soundOn(name)"
+            @change="setSound(name, isOn($event))"
+          />
+        </div>
+        <label v-if="canVibrate" class="option"
+          ><span>{{ t('settings.vibrate') }}</span
+          ><input v-model="settings.values.sounds.vibrate" type="checkbox"
+        /></label>
+        <p class="small muted">{{ t('settings.sounds.hint') }}</p>
+      </template>
+    </section>
+
     <section id="calls">
       <h2>{{ t('settings.calls') }}</h2>
+      <label class="option"
+        ><span>{{ t('settings.startMuted') }}</span
+        ><input v-model="settings.values.startMuted" type="checkbox"
+      /></label>
+      <label class="option"
+        ><span>{{ t('settings.startWithCamera') }}</span
+        ><input v-model="settings.values.startWithCamera" type="checkbox"
+      /></label>
       <label class="option"
         ><span>{{ t('settings.microphone') }}</span>
         <select
           class="field"
+          data-testid="microphone"
           :value="settings.values.devices.audioDeviceId ?? ''"
           @change="setDevice('audioDeviceId', $event)"
         >
@@ -398,6 +493,7 @@ const isOn = (event: Event) => (event.target as HTMLInputElement).checked
           </option>
         </select>
       </label>
+      <button class="btn" data-testid="test-speaker" @click="testSpeaker">{{ t('settings.testSpeaker') }}</button>
       <video v-show="testing.length" ref="preview" autoplay muted playsinline />
       <meter v-if="testing.length" :value="level" max="1" />
       <button class="btn" :disabled="call.active" @click="testing.length ? stopTest() : startTest()">
@@ -440,6 +536,18 @@ const isOn = (event: Event) => (event.target as HTMLInputElement).checked
       /></label>
       <p class="muted small">{{ t('settings.localData') }}</p>
       <button class="btn danger" @click="clearData">{{ t('settings.clear') }}</button>
+    </section>
+
+    <section id="diagnostics">
+      <h2>{{ t('settings.diagnostics') }}</h2>
+      <p class="small muted">{{ t('settings.diagnostics.hint') }}</p>
+      <div class="row">
+        <button class="btn" data-testid="create-report" @click="createReport">
+          {{ t('settings.diagnostics.create') }}
+        </button>
+        <button v-if="diagnostics" class="btn" @click="copyReport">{{ t('action.copy') }}</button>
+      </div>
+      <pre v-if="diagnostics" class="small" data-testid="report">{{ diagnosticsText }}</pre>
     </section>
 
     <section id="about">
@@ -574,6 +682,14 @@ video {
   width: min(360px, 100%);
   border-radius: 14px;
   background: #000;
+}
+pre {
+  max-height: 420px;
+  margin: 0;
+  padding: 12px;
+  overflow: auto;
+  border-radius: var(--radius);
+  background: var(--surface-2);
 }
 meter {
   width: min(360px, 100%);

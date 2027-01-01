@@ -35,6 +35,7 @@ const route = useRoute()
 const router = useRouter()
 const capabilities = services().capabilities
 const me = services().user.id
+const { features } = services().config
 
 const scroller = useTemplateRef<HTMLElement>('scroller')
 const composer = useTemplateRef<InstanceType<typeof ChatComposer>>('composer')
@@ -77,6 +78,7 @@ const canCall = computed(() => {
   const current = room.value
   if (!current || !capabilities.callsEnabled || current.readOnly) return false
   if (current.type === RoomType.NoteToSelf || current.type === RoomType.Changelog) return false
+  if (!features.audioCalls) return false
   return current.hasCall ? may(Permission.JoinCall) : current.canStartCall
 })
 const typingText = computed(() => {
@@ -114,7 +116,6 @@ watch(
     await nextTick()
     scrollToEnd()
     void loadPinned()
-    if (route.query.call) void router.replace({ name: 'chat', params: { token } })
   },
   { immediate: true },
 )
@@ -332,6 +333,7 @@ function onDrop(event: DragEvent) {
               <Phone :size="20" />
             </button>
             <button
+              v-if="features.videoCalls"
               class="icon-btn"
               :aria-label="t('call.video')"
               data-testid="call-video"

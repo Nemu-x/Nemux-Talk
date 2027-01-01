@@ -1,5 +1,5 @@
 import { SessionState } from '@nemux/shared'
-import { createSignaling, type Signaling } from '@nemux/signaling'
+import { type ConnectionState, createSignaling, type Signaling } from '@nemux/signaling'
 import { defineStore } from 'pinia'
 import { ref, shallowRef } from 'vue'
 import { t } from '../i18n'
@@ -15,6 +15,7 @@ const TYPING_TIMEOUT_MS = 15_000
  */
 export const useRealtime = defineStore('realtime', () => {
   const signaling = shallowRef<Signaling | null>(null)
+  const state = ref<ConnectionState>('idle')
   const joined = ref('')
   const pinned = ref('')
   const typing = ref(new Map<string, { name: string; until: number }>())
@@ -26,6 +27,7 @@ export const useRealtime = defineStore('realtime', () => {
       const api = services().api
       const instance = createSignaling(api, await api.signalingSettings())
       const rooms = useRooms()
+      instance.on('state', (value) => (state.value = value))
       instance.on('roomsChanged', () => void rooms.refresh())
       instance.on('message', (message) => {
         if (message.type !== 'startedTyping' && message.type !== 'stoppedTyping') return
@@ -66,20 +68,39 @@ export const useRealtime = defineStore('realtime', () => {
     return result
   }
 
+  async function open(token: string): Promise<void> {
+    const { api } = services()
+    joined.value = ''
+    typing.value = new Map()
+    const instance = await connection()
+    const room = await api.joinRoom(token)
+    useRooms().upsert(room)
+    joined.value = token
+    await instance.joinRoom(token, room.sessionId)
+    if (document.hidden) await setVisible(false)
+  }
+
   function enter(token: string): Promise<void> {
     return enqueue(async () => {
       if (joined.value === token || (pinned.value && pinned.value !== token)) return
-      const { api } = services()
-      if (joined.value) await api.leaveRoom(joined.value).catch(() => undefined)
-      joined.value = ''
-      typing.value = new Map()
-      const instance = await connection()
-      const room = await api.joinRoom(token)
-      useRooms().upsert(room)
-      joined.value = token
-      await instance.joinRoom(token, room.sessionId)
-      if (document.hidden) await setVisible(false)
+      if (joined.value)
+        await services()
+          .api.leaveRoom(joined.value)
+          .catch(() => undefined)
+      await open(token)
     })
+  }
+
+  /** The server has dropped the session of this window, although nobody told us. */
+  const renew = (token: string) => enqueue(() => open(token))
+
+  /** Fresh tickets and TURN access. Without an answer the old ones may still do. */
+  async function refreshSettings(token: string): Promise<void> {
+    const instance = await connection()
+    const fresh = await services()
+      .api.signalingSettings(token)
+      .catch(() => null)
+    if (fresh && fresh.server === instance.settings.server) instance.settings = fresh
   }
 
   function exit(token: string): Promise<void> {
@@ -129,5 +150,5 @@ export const useRealtime = defineStore('realtime', () => {
     signaling.value?.close()
   }
 
-  return { signaling, joined, pinned, typing, connection, enter, exit, sendTyping, start, stop }
+  return { signaling, state, joined, pinned, typing, connection, enter, renew, exit, refreshSettings, sendTyping, start, stop }
 })

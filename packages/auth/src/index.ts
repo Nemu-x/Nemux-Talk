@@ -11,6 +11,19 @@ export interface Branding {
   logoUrl: string
 }
 
+/** What the administrator offers in Nemux Talk. Talk decides about everything else. */
+export const defaultFeatures = {
+  audioCalls: true,
+  videoCalls: true,
+  screenShare: true,
+  push: true,
+  previews: true,
+  voiceMessages: true,
+  sounds: true,
+  userThemes: true,
+}
+export type Features = typeof defaultFeatures
+
 export interface AppConfig {
   /** "app" when served by the nemux_talk Nextcloud app, "static" behind a reverse proxy. */
   mode: 'app' | 'static'
@@ -21,6 +34,7 @@ export interface AppConfig {
   /** True when Nextcloud is reachable without /index.php in its URLs. */
   frontController: boolean
   branding: Branding
+  features: Features
 }
 
 export const defaultBranding: Branding = {
@@ -51,6 +65,10 @@ export function parseConfig(raw: unknown, fallbackBase: string): AppConfig {
     string,
     unknown
   >
+  const features = (input.features && typeof input.features === 'object' ? input.features : {}) as Record<
+    string,
+    unknown
+  >
   const text = (value: unknown, fallback: string) =>
     typeof value === 'string' && value.trim() !== '' ? value.trim().slice(0, 64) : fallback
   const path = (value: unknown, fallback: string) =>
@@ -62,6 +80,9 @@ export function parseConfig(raw: unknown, fallbackBase: string): AppConfig {
     nextcloudRoot: path(input.nextcloudRoot, '').replace(/\/+$/, ''),
     appBase: base.endsWith('/') ? base : `${base}/`,
     frontController: input.frontController === true,
+    features: Object.fromEntries(
+      Object.keys(defaultFeatures).map((name) => [name, features[name] !== false]),
+    ) as Features,
     branding: {
       name: text(brand.name, defaultBranding.name),
       organisation: text(brand.organisation, ''),

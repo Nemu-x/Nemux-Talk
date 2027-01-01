@@ -52,7 +52,7 @@ for (const [from, to] of [
       await expectPlayback(page)
     }
     await callee.getByTestId('leave-call').click()
-    await caller.getByTestId('leave-call').click()
+    await expect(caller.getByTestId('call-ended')).toHaveAttribute('data-reason', 'ended')
     await Promise.all([caller, callee].map((page) => page.context().close()))
   })
 }
