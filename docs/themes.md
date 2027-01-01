@@ -2,6 +2,8 @@
 
 Settings → Appearance. Every choice is visible in the whole app at once. It is kept in the browser of this device, not on the server, and "Reset the appearance" brings back what the organisation has set.
 
+![The themes in the settings, each with a small picture of the app](images/themes.png)
+
 ## Themes
 
 | Name | Value | |

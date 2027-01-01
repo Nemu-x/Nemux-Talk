@@ -224,8 +224,8 @@ it('keeps its data and everything else when it is updated', async () => {
   expect(await manifest()).toMatchObject({ id, start_url, scope, icons, name: 'Example Chat' })
   expect((await alice.fetch(icons[0].src)).status).toBe(200)
   if (!first) {
-    const page = await (await alice.fetch(`${APP}app/chats`)).text()
-    for (const value of ['amoled', 'example.com/legal', 'logo.png', '&quot;screenShare&quot;:false'])
+    const page = (await (await alice.fetch(`${APP}app/chats`)).text()).replaceAll('\\/', '/')
+    for (const value of ['&quot;theme&quot;:&quot;amoled', 'example.com/legal', 'logo.png', '&quot;screenShare&quot;:false'])
       expect(page).toContain(value)
   }
   expect(sql('SELECT count(*) FROM oc_nemux_push_stats')).toMatch(/^\d+$/)
@@ -234,7 +234,6 @@ it('keeps its data and everything else when it is updated', async () => {
   await talkStillWorks()
   expect((await device.take()).payload).toMatchObject({ t: 'message', body: 'After the update' })
   occ('config:app:set', 'nemux_talk', 'enabled', '--value', 'yes')
-  occ('group:delete', 'testers')
 })
 
 it('can be limited to a group', async () => {
@@ -244,7 +243,7 @@ it('can be limited to a group', async () => {
   const status = async (client: Client) =>
     (await client.fetch(`${APP}app/chats`, { redirect: 'manual' })).status
   await expect.poll(() => status(alice), { timeout: 8000, interval: 250 }).not.toBe(200)
-  expect(await status(bob)).toBe(200)
+  await expect.poll(() => status(bob), { timeout: 8000, interval: 250 }).toBe(200)
   expect(sql('SELECT count(*) FROM oc_nemux_push_subs')).toBe('1')
   // Somebody outside of the group writes, and the member still has to be notified. Nextcloud 33
   // does not load the app in the request of that person, see docs/compatibility.md.

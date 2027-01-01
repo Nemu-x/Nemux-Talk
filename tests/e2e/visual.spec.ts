@@ -146,5 +146,7 @@ test('the page of the administrator', async ({ browser }) => {
   const previews = await branding.locator('.screen:visible').all()
   expect(previews, 'desktop and phone, light and dark').toHaveLength(4)
   for (const [index, preview] of previews.entries())
-    await expect.soft(preview).toHaveScreenshot(`admin-preview-${index + 1}.png`, { maxDiffPixelRatio: 0.015 })
+    await expect
+      .soft(preview)
+      .toHaveScreenshot(`admin-preview-${index + 1}.png`, { maxDiffPixelRatio: 0.015 })
 })
