@@ -75,7 +75,16 @@ it('reads stored settings with suspicion', () => {
 })
 
 it('keeps every accent colour readable', () => {
-  for (const color of ['#2f6bff', '#ffffff', '#000000', '#ffe600', '#ff0000', '#00ff00', '#808080', '#767676']) {
+  for (const color of [
+    '#2f6bff',
+    '#ffffff',
+    '#000000',
+    '#ffe600',
+    '#ff0000',
+    '#00ff00',
+    '#808080',
+    '#767676',
+  ]) {
     expect(contrast(color, readableOn(color)), color).toBeGreaterThan(4.2)
     for (const background of ['#f4f6fb', '#1a2233', '#0e1119'])
       expect(contrast(readableText(color, background), background), color).toBeGreaterThanOrEqual(4.5)

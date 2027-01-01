@@ -37,11 +37,11 @@ jobs:
               services: container,
               app: /talk/,
             }
-          - { name: calls, browsers: chromium firefox, run: --project=chromium --project=interop call audio }
+          - { name: calls, browsers: chromium firefox, run: --project=chromium --project=interop call audio recovery }
           - {
               name: calls with HPB,
               browsers: chromium firefox,
-              run: --project=chromium --project=interop call audio,
+              run: --project=chromium --project=interop call audio recovery,
               services: hpb,
             }
           - {
@@ -74,6 +74,7 @@ jobs:
         env:
           NEMUX_RELAY_ONLY: ${{ matrix.relay }}
           NEMUX_APP: ${{ matrix.app }}
+          NEMUX_SERVICES: ${{ matrix.services }}
           NEMUX_ROOT: ${{ matrix.root }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: matrix.name == 'chromium'

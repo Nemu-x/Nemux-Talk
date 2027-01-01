@@ -98,7 +98,11 @@ it('keeps its data and everything else when it is updated', async () => {
   const body = new FormData()
   for (const [name, value] of Object.entries({ name: 'Example Chat', primaryColor: '#aa3300' }))
     body.append(name, value)
-  const saved = await admin.fetch('/index.php/apps/nemux_talk/admin/branding', { method: 'POST', headers, body })
+  const saved = await admin.fetch('/index.php/apps/nemux_talk/admin/branding', {
+    method: 'POST',
+    headers,
+    body,
+  })
   expect(saved.status).toBe(200)
   const logo = new FormData()
   logo.append('logo', new Blob([readFileSync('apps/web/public/icons/icon-512.png')]), 'logo.png')
@@ -131,7 +135,7 @@ it('can be limited to a group', async () => {
     (await client.fetch(`${APP}app/chats`, { redirect: 'manual' })).status
   await expect.poll(() => status(alice), { timeout: 8000, interval: 250 }).not.toBe(200)
   expect(await status(bob)).toBe(200)
-  expect(sql("SELECT count(*) FROM oc_nemux_push_subs")).toBe("1")
+  expect(sql('SELECT count(*) FROM oc_nemux_push_subs')).toBe('1')
   const count = device.received.length
   await stockStillWorks('From somebody outside of the group')
   await new Promise((resolve) => setTimeout(resolve, 3000))

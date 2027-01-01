@@ -57,7 +57,8 @@ export async function watchCalls(context: BrowserContext, relayOnly = false): Pr
     Object.assign(window, {
       describeCalls: async () => {
         const track = (item: MediaStreamTrack | null) =>
-          item && `${item.kind} ${item.readyState}${item.enabled ? '' : ' disabled'}${item.muted ? ' muted' : ''}`
+          item &&
+          `${item.kind} ${item.readyState}${item.enabled ? '' : ' disabled'}${item.muted ? ' muted' : ''}`
         return Promise.all(
           all.map(async (connection) => {
             const counters: Record<string, unknown>[] = []
