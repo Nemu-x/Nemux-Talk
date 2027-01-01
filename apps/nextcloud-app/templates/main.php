@@ -20,7 +20,8 @@ declare(strict_types=1);
 	<meta name="apple-mobile-web-app-capable" content="yes">
 	<meta name="apple-mobile-web-app-title" content="<?php p($_['brand']['name']); ?>">
 	<title><?php p($_['brand']['name']); ?></title>
-	<link rel="manifest" href="<?php p($_['manifest']); ?>">
+	<?php // Without cookies Nextcloud answers with a new session, and Safari may keep that one. ?>
+	<link rel="manifest" href="<?php p($_['manifest']); ?>" crossorigin="use-credentials">
 	<link rel="icon" href="<?php p($_['icon']); ?>">
 	<link rel="apple-touch-icon" href="<?php p($_['touchIcon']); ?>">
 <?php foreach ($_['styles'] as $style): ?>

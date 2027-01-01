@@ -45,7 +45,8 @@ export const usePush = defineStore('push', () => {
   const subscribed = ref(false)
   /** Holds the user id, so that a subscription never passes on to the next person who signs in. */
   const enabled = ref(false)
-  const busy = ref(false)
+  /** Also until the start is over, so that no click gets lost in it. */
+  const busy = ref(true)
   const offerDismissed = ref(localStorage.getItem(OFFER) === 'dismissed')
   const diagnostics = ref<PushDiagnostics>({ ...defaultDiagnostics })
   const preferences = ref<PushPreferences>({ ...defaultPreferences })
@@ -129,26 +130,26 @@ export const usePush = defineStore('push', () => {
   }
 
   /** Runs at every start: renews expired subscriptions, changed keys and lost ones. */
-  async function synchronise(): Promise<void> {
-    await exclusive(async () => {
-      await refresh()
-      if (enabled.value && support.value === 'ok' && permission.value === 'granted') {
-        await register().catch(() => undefined)
-      }
-    })
+  async function renew(): Promise<void> {
+    await refresh()
+    if (enabled.value && support.value === 'ok' && permission.value === 'granted') {
+      await register().catch(() => undefined)
+    }
   }
+  const synchronise = () => exclusive(renew)
 
-  async function start(): Promise<void> {
-    const { config } = services()
-    await savePreferences({ nextcloudRoot: config.nextcloudRoot, appName: config.branding.name }).catch(
-      () => undefined,
-    )
-    await registerWorker().catch(() => undefined)
-    const owner = localStorage.getItem(ENABLED)
-    enabled.value = owner === services().user.id
-    if (owner !== null && !enabled.value) await disable()
-    await synchronise()
-  }
+  const start = () =>
+    exclusive(async () => {
+      const { config } = services()
+      await savePreferences({ nextcloudRoot: config.nextcloudRoot, appName: config.branding.name }).catch(
+        () => undefined,
+      )
+      await registerWorker().catch(() => undefined)
+      const owner = localStorage.getItem(ENABLED)
+      enabled.value = owner === services().user.id
+      if (owner !== null && !enabled.value) await disable()
+      await renew()
+    })
 
   const errorOf = (error: unknown) => {
     const code = error instanceof PushError || error instanceof ApiError ? error.message : ''

@@ -18,6 +18,8 @@ test('leads through the login of Nextcloud back to the conversation', async ({ p
   await expect(page).toHaveURL(new RegExp(`/app/chat/${token}$`))
   await expect(page.getByTestId('chat-title')).toContainText('Bob Example')
   await expect(page.locator('#header'), 'no frame of Nextcloud').toHaveCount(0)
+  // Otherwise the request starts a new session, which can replace the one of the person.
+  await expect(page.locator('link[rel=manifest]')).toHaveAttribute('crossorigin', 'use-credentials')
   // A chat uses the whole screen of a phone.
   await expect(page.getByRole('navigation').first()).toBeVisible({ visible: !isMobile })
 })
