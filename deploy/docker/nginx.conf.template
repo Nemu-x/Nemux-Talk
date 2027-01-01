@@ -1,0 +1,49 @@
+# ${NEMUX_BASE_PATH} is filled in when the container starts.
+map $uri $nemux_cache {
+  ~^/assets/ "public, max-age=31536000, immutable";
+  default "no-cache";
+}
+
+server {
+  listen 8080;
+  server_tokens off;
+  absolute_redirect off;
+  root /usr/share/nginx/html;
+  gzip on;
+  gzip_types text/css text/javascript application/javascript application/json application/manifest+json;
+
+  add_header Cache-Control $nemux_cache always;
+  add_header Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self'; connect-src 'self' wss:; worker-src 'self'; manifest-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" always;
+  add_header X-Content-Type-Options nosniff always;
+  add_header Referrer-Policy no-referrer always;
+  add_header Permissions-Policy "camera=(self), microphone=(self), display-capture=(self)" always;
+
+  location = /healthz {
+    access_log off;
+    default_type text/plain;
+    return 200 "ok\n";
+  }
+
+  location = ${NEMUX_BASE_PATH} {
+    return 302 ${NEMUX_BASE_PATH}app/chats;
+  }
+
+  # Every page of the client is the same document.
+  location ^~ ${NEMUX_BASE_PATH}app/ {
+    sub_filter '<base href="/talk/"' '<base href="${NEMUX_BASE_PATH}"';
+    rewrite ^ /index.html break;
+  }
+
+  location = ${NEMUX_BASE_PATH}app.webmanifest {
+    default_type application/manifest+json;
+    rewrite ^ /app.webmanifest break;
+  }
+
+  location ^~ ${NEMUX_BASE_PATH} {
+    rewrite ^${NEMUX_BASE_PATH}(.*)$ /$1 break;
+  }
+
+  location / {
+    return 404;
+  }
+}

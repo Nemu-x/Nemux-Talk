@@ -46,6 +46,13 @@ jobs:
         run: npm run size
       - name: App archive
         run: npm run package:app
+      - name: Signing, with a certificate that is made up here
+        run: |
+          openssl req -x509 -newkey rsa:4096 -nodes -days 1 -subj /CN=nemux_talk -keyout "$RUNNER_TEMP/k" -out "$RUNNER_TEMP/c" 2>/dev/null
+          cp build/nemux_talk.tar.gz "$RUNNER_TEMP/unsigned.tar.gz"
+          APP_PRIVATE_KEY=$(cat "$RUNNER_TEMP/k") APP_CERTIFICATE=$(cat "$RUNNER_TEMP/c") scripts/sign-app.sh
+          tar -tzf build/nemux_talk.tar.gz | grep -x nemux_talk/appinfo/signature.json
+          cp "$RUNNER_TEMP/unsigned.tar.gz" build/nemux_talk.tar.gz
       - name: Coverage summary
         if: always()
         run: |

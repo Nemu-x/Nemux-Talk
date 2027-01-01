@@ -1,0 +1,31 @@
+# Offers a published release to the Nextcloud App Store. Only by hand, and only after a maintainer
+# has approved the run in the environment "app-store". See docs/releasing.md.
+name: App Store
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Published release, for example v0.1.0-alpha.1
+        required: true
+permissions:
+  contents: read
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: app-store
+    steps:
+      - name: Sign the archive of the release and register it
+        env:
+          TAG: ${{ inputs.tag }}
+          APP_PRIVATE_KEY: ${{ secrets.APP_PRIVATE_KEY }}
+          APPSTORE_TOKEN: ${{ secrets.APPSTORE_TOKEN }}
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[a-z0-9.]+)?$ ]] || { echo "Not a version tag"; exit 1; }
+          [ -n "$APP_PRIVATE_KEY" ] && [ -n "$APPSTORE_TOKEN" ] || { echo "The secrets are missing"; exit 1; }
+          url="https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/nemux_talk.tar.gz"
+          curl -fsSL --retry 3 -o nemux_talk.tar.gz "$url"
+          tar -tzf nemux_talk.tar.gz | grep -qx nemux_talk/appinfo/signature.json || { echo "The app in this release is not signed"; exit 1; }
+          signature=$(openssl dgst -sha512 -sign <(printf '%s\n' "$APP_PRIVATE_KEY") nemux_talk.tar.gz | openssl base64 -A)
+          jq -n --arg download "$url" --arg signature "$signature" '{download: $download, signature: $signature, nightly: false}' |
+            curl -fsS --fail-with-body -X POST https://apps.nextcloud.com/api/v1/apps/releases               -H "Authorization: Token $APPSTORE_TOKEN" -H 'Content-Type: application/json' --data @-

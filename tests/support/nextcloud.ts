@@ -7,8 +7,9 @@ import { OcsClient, TalkApi } from '@nemux/talk-api'
 export const ORIGIN = 'http://localhost'
 /** Set when Nextcloud lives in a folder. Then it also runs without pretty URLs. */
 export const ROOT = process.env.NEMUX_ROOT ?? ''
-/** Where the server puts Nemux Talk. Nothing of it may work outside of this path. */
-export const APP = ROOT ? `${ROOT}/index.php/apps/nemux_talk/` : '/apps/nemux_talk/'
+/** Where the server puts Nemux Talk, or the path of the container. Nothing of it may work outside of this path. */
+export const APP =
+  process.env.NEMUX_APP || (ROOT ? `${ROOT}/index.php/apps/nemux_talk/` : '/apps/nemux_talk/')
 export const PASSWORD = 'nemux-test-password-1'
 
 const docker = (...args: string[]) =>

@@ -1,0 +1,120 @@
+# A tag vX.Y.Z runs every check again and publishes only when all of them pass. See docs/releasing.md.
+name: Release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: read
+jobs:
+  ci: { uses: ./.github/workflows/ci.yml }
+  integration: { uses: ./.github/workflows/integration.yml }
+  e2e: { uses: ./.github/workflows/e2e.yml }
+  performance: { uses: ./.github/workflows/performance.yml }
+  docker: { uses: ./.github/workflows/docker.yml }
+  security:
+    uses: ./.github/workflows/security.yml
+    permissions:
+      contents: read
+      security-events: write
+
+  package:
+    needs: [ci, integration, e2e, performance, docker, security]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    # The keys are in this environment, which waits for the approval of a maintainer.
+    environment: ${{ vars.SIGN_RELEASES == 'true' && 'app-store' || '' }}
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Version and changelog
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          [ "$(node -p 'require("./package.json").version')" = "$version" ] || { echo "The tag does not match package.json"; exit 1; }
+          git merge-base --is-ancestor HEAD origin/main || { echo "The tag is not on main"; exit 1; }
+          awk -v v="## [$version]" 'index($0, "## [") == 1 { on = index($0, v) == 1; next } on' CHANGELOG.md > notes.md
+          [ -s notes.md ] || { echo "CHANGELOG.md has no section for $version"; exit 1; }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run build
+      - run: npm run package:app
+      - name: Sign the app
+        if: vars.SIGN_RELEASES == 'true'
+        run: scripts/sign-app.sh
+        env:
+          APP_PRIVATE_KEY: ${{ secrets.APP_PRIVATE_KEY }}
+          APP_CERTIFICATE: ${{ secrets.APP_CERTIFICATE }}
+      - uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          path: .
+          format: spdx-json
+          output-file: release/nemux-talk.spdx.json
+          upload-artifact: false
+          upload-release-assets: false
+      - name: Collect the files
+        run: |
+          mkdir -p release
+          cp build/nemux_talk.tar.gz release/
+          tar --sort=name --owner=0 --group=0 --numeric-owner -czf release/nemux-talk-web.tar.gz -C dist/web .
+          cd release && sha256sum * > SHA256SUMS && cat SHA256SUMS
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: release/*.tar.gz
+      - uses: softprops/action-gh-release@4b16ca36ffa01f3b44351ceb81325d21f48602d5 # v3.1.1
+        with:
+          body_path: notes.md
+          files: release/*
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          fail_on_unmatched_files: true
+
+  image:
+    needs: package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        id: meta
+        with:
+          images: ghcr.io/nemu-x/nemux-talk
+          # "latest" is only for stable versions.
+          tags: type=semver,pattern={{version}}
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        id: build
+        with:
+          context: .
+          file: deploy/docker/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          provenance: mode=max
+          sbom: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: GITHUB_SHA=${{ github.sha }}
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ghcr.io/nemu-x/nemux-talk
+          subject-digest: ${{ steps.build.outputs.digest }}
+          push-to-registry: true

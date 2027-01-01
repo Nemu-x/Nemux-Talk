@@ -1,0 +1,11 @@
+*
+!aliases.ts
+!apps/web
+!deploy/docker/nginx.conf.template
+!LICENSE
+!package.json
+!package-lock.json
+!packages
+!THIRD_PARTY_NOTICES.md
+!tsconfig.json
+**/node_modules

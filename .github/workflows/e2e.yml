@@ -30,6 +30,13 @@ jobs:
               services: folder,
               root: /cloud,
             }
+          - {
+              name: container,
+              browsers: chromium,
+              run: --project=chromium app files,
+              services: container,
+              app: /talk/,
+            }
           - { name: calls, browsers: chromium, run: --project=chromium call }
           - { name: calls with HPB, browsers: chromium, run: --project=chromium call, services: hpb }
           - {
@@ -61,6 +68,7 @@ jobs:
       - run: npx playwright test ${{ matrix.run }}
         env:
           NEMUX_RELAY_ONLY: ${{ matrix.relay }}
+          NEMUX_APP: ${{ matrix.app }}
           NEMUX_ROOT: ${{ matrix.root }}
       - name: Logs
         if: failure()

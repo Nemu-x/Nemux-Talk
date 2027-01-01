@@ -1,0 +1,18 @@
+# The client next to an existing Nextcloud. Your reverse proxy has to send NEMUX_BASE_PATH of the
+# address of Nextcloud to this container, see docs/deployment.md.
+services:
+  nemux-talk:
+    image: ghcr.io/nemu-x/nemux-talk:${NEMUX_VERSION:?set the version in .env}
+    restart: unless-stopped
+    environment:
+      NEMUX_BASE_PATH: ${NEMUX_BASE_PATH:-/talk/}
+    ports:
+      - ${NEMUX_LISTEN:-127.0.0.1:8080}:8080
+    volumes:
+      - ./config.json:/usr/share/nginx/html/config.json:ro
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /etc/nginx/conf.d:uid=101,gid=101
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']

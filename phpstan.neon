@@ -1,0 +1,7 @@
+parameters:
+	level: 5
+	paths:
+		- apps/nextcloud-app/lib
+	ignoreErrors:
+		# Classes of Talk are only used by name, so that the app works while Talk is missing.
+		- '#Class OCA\\Talk\\#'

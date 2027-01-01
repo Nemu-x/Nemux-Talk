@@ -1,0 +1,11 @@
+{
+  "nextcloudRoot": "",
+  "frontController": false,
+  "branding": {
+    "name": "Nemux Talk",
+    "organisation": "",
+    "primaryColor": "#2f6bff",
+    "supportUrl": "",
+    "privacyUrl": ""
+  }
+}

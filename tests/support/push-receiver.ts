@@ -105,9 +105,10 @@ export class PushReceiver {
           const answer = device.answers.shift() ?? { status: device.gone ? 410 : 201 }
           if (answer.status < 300) {
             try {
-              const senderKey = checkSender(String(request.headers.authorization))
+              const { key: senderKey, audience } = checkSender(String(request.headers.authorization))
               // Nextcloud's own pushes come without "v", ours with it.
               const payload = device.decrypt(Buffer.concat(chunks))
+              if ('v' in payload && audience !== `https://localhost:${PORT}`) throw new Error('Wrong audience')
               const push = { payload, headers: request.headers, senderKey, at: Date.now() }
               device.received.push(push)
               device.onPush?.(push)
@@ -138,8 +139,8 @@ export class PushReceiver {
   }
 }
 
-/** RFC 8292: the token is signed, for this service, and not valid for long. Returns the key. */
-function checkSender(authorization: string): string {
+/** RFC 8292: the token is signed, for this service, and not valid for long. */
+function checkSender(authorization: string): { key: string; audience: string } {
   const [, token = '', key = ''] = /^vapid t=([^,\s]+),\s*k=(\S+)$/.exec(authorization) ?? []
   const [header, claims, signature] = token.split('.') as [string, string, string]
   const point = Buffer.from(key, 'base64url')
@@ -162,9 +163,10 @@ function checkSender(authorization: string): string {
     string | number
   >
   if (!valid) throw new Error('Wrong VAPID signature')
-  if (aud !== `https://localhost:${PORT}`) throw new Error(`Wrong audience ${aud}`)
+  // The library that Nextcloud uses leaves out the port.
+  if (!/^https:\/\/localhost(:\d+)?$/.test(String(aud))) throw new Error(`Wrong audience ${aud}`)
   const seconds = Number(exp) - Date.now() / 1000
   if (seconds < 0 || seconds > 86_400) throw new Error(`Wrong expiry in ${seconds} seconds`)
   if (!/^(https:|mailto:)/.test(String(sub))) throw new Error(`Wrong contact ${sub}`)
-  return key
+  return { key, audience: String(aud) }
 }

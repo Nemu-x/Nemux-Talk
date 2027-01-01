@@ -6,6 +6,7 @@
 #   scripts/ci/nextcloud.sh hpb                            signaling server and Janus
 #   scripts/ci/nextcloud.sh turn                           TURN server
 #   scripts/ci/nextcloud.sh folder                         move Nextcloud to /cloud, without pretty URLs
+#   scripts/ci/nextcloud.sh container                      the client from the container, without the app
 #   scripts/ci/nextcloud.sh install <archive>              install or update the app
 #   scripts/ci/nextcloud.sh logs <folder>
 set -euo pipefail
@@ -102,9 +103,18 @@ folder() {
   wait_for nemux-nextcloud curl -fsS http://localhost/cloud/status.php
 }
 
+container() {
+  docker build -q -f deploy/docker/Dockerfile -t nemux-talk:test .
+  docker run -d --name nemux-client -p 127.0.0.1:8080:8080 nemux-talk:test >/dev/null
+  occ app:disable nemux_talk
+  docker cp deploy/apache/nemux-talk.conf nemux-nextcloud:/etc/apache2/conf-enabled/nemux-talk.conf
+  docker exec nemux-nextcloud sh -c 'a2enmod -q proxy proxy_http && apachectl graceful'
+  wait_for nemux-nextcloud curl -fsS http://localhost/talk/worker.js
+}
+
 logs() {
   mkdir -p "$1"
-  for name in nextcloud database signaling janus turn; do docker logs "nemux-$name" >"$1/$name.log" 2>&1 || true; done
+  for name in nextcloud database signaling janus turn client; do docker logs "nemux-$name" >"$1/$name.log" 2>&1 || true; done
   docker exec nemux-nextcloud cat data/nextcloud.log >"$1/nextcloud.json.log" || true
 }
 
@@ -115,6 +125,7 @@ case $command in
   hpb) hpb ;;
   turn) turn ;;
   folder) folder ;;
+  container) container ;;
   install) install_app "$1" ;;
   logs) logs "$1" ;;
   *) echo "Unknown command $command" >&2; exit 2 ;;
