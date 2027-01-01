@@ -37,7 +37,11 @@ jobs:
               services: container,
               app: /talk/,
             }
-          - { name: calls, browsers: chromium firefox, run: --project=chromium --project=interop call audio recovery }
+          - {
+              name: calls,
+              browsers: chromium firefox,
+              run: --project=chromium --project=interop call audio recovery,
+            }
           - {
               name: calls with HPB,
               browsers: chromium firefox,
