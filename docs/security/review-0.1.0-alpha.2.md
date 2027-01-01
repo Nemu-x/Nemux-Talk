@@ -28,6 +28,7 @@ Private interfaces: none. `check-repository.mjs` and PHPStan fail if one appears
 | Problem | Result |
 | --- | --- |
 | The app could be installed on Nextcloud 34 only, although 33 was wanted | Fixed, with tests on 33 |
+| On 33 the name of a sent file got a date. No security problem, found by the same tests | Fixed. A file that exists already is never overwritten |
 | No test for administrators of a group, disabled accounts, people who leave the allowed group, a push registration from another website, and a forged account | The code was right. Tests added |
 | The release packed the archive again without comparing it with the tested one, and nobody looked into it | The release compares byte for byte, checks the content and searches for secrets, and tests the published file again |
 | Going back to alpha 1 was described but not tested | Test added |
