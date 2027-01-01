@@ -10,7 +10,8 @@ describe('Backoff', () => {
   })
 
   it('spreads clients that lost the same server', () => {
-    const first = (random: number) => new Backoff({ initialMs: 1000, maxMs: 5000, random: () => random }).next()
+    const first = (random: number) =>
+      new Backoff({ initialMs: 1000, maxMs: 5000, random: () => random }).next()
     expect(first(0)).toBe(500)
     expect(first(0.999)).toBeGreaterThan(1400)
   })

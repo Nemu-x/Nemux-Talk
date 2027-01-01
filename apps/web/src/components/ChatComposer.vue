@@ -227,13 +227,26 @@ defineExpose({ addFiles })
   <div class="composer">
     <div v-if="replyTo || editing" class="context row">
       <span class="grow small">
-        <strong>{{ editing ? t('chat.editing') : t('chat.replyTo', { name: replyTo?.actorDisplayName ?? '' }) }}</strong>
+        <strong>{{
+          editing ? t('chat.editing') : t('chat.replyTo', { name: replyTo?.actorDisplayName ?? '' })
+        }}</strong>
         <span class="ellipsis block muted">{{ plainText((editing ?? replyTo)!) }}</span>
       </span>
-      <button class="icon-btn" :aria-label="t('common.cancel')" @click="(editing && (text = ''), emit('done'))"><X :size="18" /></button>
+      <button
+        class="icon-btn"
+        :aria-label="t('common.cancel')"
+        @click="(editing && (text = ''), emit('done'))"
+      >
+        <X :size="18" />
+      </button>
     </div>
     <ul v-if="suggestions.length" class="menu suggestions" role="listbox">
-      <li v-for="(item, index) in suggestions" :key="item.id" role="option" :aria-selected="index === selected">
+      <li
+        v-for="(item, index) in suggestions"
+        :key="item.id"
+        role="option"
+        :aria-selected="index === selected"
+      >
         <button @mousedown.prevent="pickMention(item)">{{ item.label }}</button>
       </li>
     </ul>
@@ -246,12 +259,22 @@ defineExpose({ addFiles })
     <input ref="picker" type="file" multiple hidden data-testid="file-input" @change="onPicked" />
 
     <div v-if="recorder" class="bar">
-      <button class="icon-btn" :aria-label="t('common.cancel')" @click="stopRecording(false)"><X :size="20" /></button>
+      <button class="icon-btn" :aria-label="t('common.cancel')" @click="stopRecording(false)">
+        <X :size="20" />
+      </button>
       <span class="grow" role="timer">● {{ formatDuration(seconds) }}</span>
-      <button class="icon-btn send" :aria-label="t('chat.stopVoice')" @click="stopRecording(true)"><Square :size="18" /></button>
+      <button class="icon-btn send" :aria-label="t('chat.stopVoice')" @click="stopRecording(true)">
+        <Square :size="18" />
+      </button>
     </div>
     <form v-else class="bar" @submit.prevent="submit">
-      <button v-if="canAttach" type="button" class="icon-btn" :aria-label="t('chat.attach')" @click="panel = panel === 'attach' ? null : 'attach'">
+      <button
+        v-if="canAttach"
+        type="button"
+        class="icon-btn"
+        :aria-label="t('chat.attach')"
+        @click="panel = panel === 'attach' ? null : 'attach'"
+      >
         <Paperclip :size="21" />
       </button>
       <textarea
@@ -267,13 +290,26 @@ defineExpose({ addFiles })
         @paste="onPaste"
         @focus="panel = null"
       />
-      <button type="button" class="icon-btn" :aria-label="t('chat.emoji')" @click="panel = panel === 'emoji' ? null : 'emoji'">
+      <button
+        type="button"
+        class="icon-btn"
+        :aria-label="t('chat.emoji')"
+        @click="panel = panel === 'emoji' ? null : 'emoji'"
+      >
         <Smile :size="21" />
       </button>
-      <button v-if="text.trim() || !canAttach" type="submit" class="icon-btn send" :aria-label="t('chat.send')" data-testid="send">
+      <button
+        v-if="text.trim() || !canAttach"
+        type="submit"
+        class="icon-btn send"
+        :aria-label="t('chat.send')"
+        data-testid="send"
+      >
         <Send :size="19" />
       </button>
-      <button v-else type="button" class="icon-btn" :aria-label="t('chat.voice')" @click="record"><Mic :size="21" /></button>
+      <button v-else type="button" class="icon-btn" :aria-label="t('chat.voice')" @click="record">
+        <Mic :size="21" />
+      </button>
     </form>
   </div>
 </template>
@@ -281,7 +317,8 @@ defineExpose({ addFiles })
 <style scoped>
 .composer {
   position: relative;
-  padding: 8px max(8px, env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+  padding: 8px max(8px, env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom))
+    max(8px, env(safe-area-inset-left));
   background: var(--surface);
   border-top: 1px solid var(--line);
 }

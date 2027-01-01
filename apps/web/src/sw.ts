@@ -115,7 +115,9 @@ async function handlePush(raw: unknown): Promise<void> {
       () => true,
       () => false,
     )
-    await saveDiagnostics(ok ? { activatedAt: Date.now(), lastError: null } : { lastError: 'activation-failed' })
+    await saveDiagnostics(
+      ok ? { activatedAt: Date.now(), lastError: null } : { lastError: 'activation-failed' },
+    )
     await tell({ type: 'push-state' })
     return placeholder(ok ? words.activated : words.update)
   }
@@ -133,13 +135,16 @@ async function handlePush(raw: unknown): Promise<void> {
     await tell({ type: 'push-received' })
     return placeholder(words.update)
   }
-  if (data.kind === 'unknown' || !(await isNew(data.event.id).catch(() => true))) return placeholder(words.update)
+  if (data.kind === 'unknown' || !(await isNew(data.event.id).catch(() => true)))
+    return placeholder(words.update)
 
   await tell({ type: 'push-received' })
   const { event } = data
   const { title, options } = buildNotification(event, preferences)
   const focused = (await windows()).filter((client) => client.focused)
-  const answers = await Promise.all(focused.map((client) => isReading(client, event.room, event.kind === 'call')))
+  const answers = await Promise.all(
+    focused.map((client) => isReading(client, event.room, event.kind === 'call')),
+  )
   const reading = answers.includes(true)
   await worker.registration.showNotification(title, reading ? { ...options, silent: true } : options)
   // Browsers require a notification for every push, so it is shown and removed again.

@@ -31,7 +31,8 @@ watch(() => props.stream, attach)
     <video v-show="video && stream" ref="element" autoplay playsinline muted :class="{ mirrored, contain }" />
     <AvatarImage v-if="!video || !stream" :user-id="userId" :name="name" :size="84" />
     <figcaption>
-      <MicOff v-if="!audio" :size="15" /><Hand v-if="hand" :size="15" /> <span class="ellipsis">{{ name }}</span> <slot />
+      <MicOff v-if="!audio" :size="15" /><Hand v-if="hand" :size="15" />
+      <span class="ellipsis">{{ name }}</span> <slot />
     </figcaption>
   </figure>
 </template>

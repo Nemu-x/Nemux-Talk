@@ -46,7 +46,7 @@ onBeforeUnmount(() => {
 
 function accept() {
   const { token } = props.room
-  const consent = services().capabilities.config('call', 'recording-consent', 0)
+  const consent = services().capabilities.config<number>('call', 'recording-consent', 0)
   void router.push({ name: 'chat', params: { token } })
   // The conversation itself asks for the consent when it is required.
   if (consent === 1 || (consent === 2 && props.room.recordingConsent === 1)) call.decline()
@@ -61,8 +61,12 @@ function accept() {
       <strong class="ellipsis block">{{ room.displayName }}</strong>
       <span class="muted">{{ t('call.incoming') }}</span>
     </div>
-    <button class="answer no" :aria-label="t('call.decline')" @click="call.decline"><PhoneOff :size="22" /></button>
-    <button class="answer yes" :aria-label="t('call.accept')" data-testid="accept-call" @click="accept"><Phone :size="22" /></button>
+    <button class="answer no" :aria-label="t('call.decline')" @click="call.decline">
+      <PhoneOff :size="22" />
+    </button>
+    <button class="answer yes" :aria-label="t('call.accept')" data-testid="accept-call" @click="accept">
+      <Phone :size="22" />
+    </button>
   </div>
 </template>
 

@@ -3,7 +3,12 @@ import { readFileSync } from 'node:fs'
 import { gzipSync } from 'node:zlib'
 
 const KB = 1024
-const LIMITS = { 'first load (js)': 130 * KB, 'first load (css)': 12 * KB, 'service worker': 12 * KB, everything: 420 * KB }
+const LIMITS = {
+  'first load (js)': 130 * KB,
+  'first load (css)': 12 * KB,
+  'service worker': 12 * KB,
+  everything: 420 * KB,
+}
 
 const dist = new URL('../dist/web/', import.meta.url)
 const size = (file) => gzipSync(readFileSync(new URL(file, dist))).length
@@ -29,6 +34,8 @@ let failed = false
 for (const [name, bytes] of Object.entries(sizes)) {
   const over = bytes > LIMITS[name]
   failed ||= over
-  console.log(`${over ? 'TOO BIG' : 'ok     '} ${name}: ${(bytes / KB).toFixed(1)} of ${LIMITS[name] / KB} KB gzipped`)
+  console.log(
+    `${over ? 'TOO BIG' : 'ok     '} ${name}: ${(bytes / KB).toFixed(1)} of ${LIMITS[name] / KB} KB gzipped`,
+  )
 }
 process.exit(failed ? 1 : 0)

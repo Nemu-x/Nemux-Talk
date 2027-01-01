@@ -5,7 +5,9 @@
   "description": "A modern, privacy-first, self-hosted PWA messenger powered by Nextcloud Talk.",
   "license": "AGPL-3.0-or-later",
   "type": "module",
-  "engines": { "node": ">=24.0.0" },
+  "engines": {
+    "node": ">=24.0.0"
+  },
   "scripts": {
     "build": "vite build -c apps/web/vite.config.ts && vite build -c apps/web/vite.sw.config.ts",
     "typecheck": "vue-tsc --noEmit -p tsconfig.json",
@@ -37,6 +39,7 @@
     "eslint": "10.17.0",
     "eslint-config-prettier": "10.3.0",
     "eslint-plugin-vue": "10.14.0",
+    "fake-indexeddb": "6.2.9",
     "globals": "17.15.1",
     "jsdom": "31.3.0",
     "prettier": "3.10.3",

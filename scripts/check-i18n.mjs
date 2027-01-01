@@ -23,18 +23,21 @@ const prefixes = new Set()
 for (const entry of readdirSync(folder, { recursive: true, withFileTypes: true })) {
   if (!entry.isFile() || !/\.(vue|ts)$/.test(entry.name)) continue
   const source = readFileSync(`${entry.parentPath}/${entry.name}`, 'utf8')
-  for (const [, key] of source.matchAll(/['"]([a-z]+(?:\.[\w-]+)+)['"]/gi)) if (english.has(key)) used.add(key)
+  for (const [, key] of source.matchAll(/['"]([a-z]+(?:\.[\w-]+)+)['"]/gi))
+    if (english.has(key)) used.add(key)
   for (const [, key] of source.matchAll(/\bt\(\s*['"]([^'"]+)['"]/g)) {
     used.add(key)
     if (!english.has(key)) problems.push(`${entry.name}: "${key}" does not exist`)
   }
   for (const [, prefix] of source.matchAll(/\bt\(\s*`([^`$]+)\$\{/g)) {
     prefixes.add(prefix)
-    if (![...english].some((key) => key.startsWith(prefix))) problems.push(`${entry.name}: nothing starts with "${prefix}"`)
+    if (![...english].some((key) => key.startsWith(prefix)))
+      problems.push(`${entry.name}: nothing starts with "${prefix}"`)
   }
 }
 for (const key of english) {
-  if (!used.has(key) && ![...prefixes].some((prefix) => key.startsWith(prefix))) problems.push(`en.json: "${key}" is not used`)
+  if (!used.has(key) && ![...prefixes].some((prefix) => key.startsWith(prefix)))
+    problems.push(`en.json: "${key}" is not used`)
 }
 
 if (problems.length > 0) {

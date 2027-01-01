@@ -56,7 +56,9 @@ const selected = (event: Event) => Number((event.target as HTMLSelectElement).va
 
 <template>
   <aside :aria-label="t('info.title')">
-    <button class="icon-btn close" :aria-label="t('common.close')" @click="emit('close')"><X :size="20" /></button>
+    <button class="icon-btn close" :aria-label="t('common.close')" @click="emit('close')">
+      <X :size="20" />
+    </button>
     <div class="head">
       <AvatarImage :room="room" :size="88" />
       <h2>{{ room.displayName }}</h2>
@@ -64,33 +66,74 @@ const selected = (event: Event) => Number((event.target as HTMLSelectElement).va
     </div>
     <label class="item">
       <span class="grow">{{ t('info.favorite') }}</span>
-      <input type="checkbox" :checked="room.isFavorite" @change="set({ isFavorite: checked($event) }, () => api.setFavorite(room.token, checked($event)))" />
+      <input
+        type="checkbox"
+        :checked="room.isFavorite"
+        @change="set({ isFavorite: checked($event) }, () => api.setFavorite(room.token, checked($event)))"
+      />
     </label>
     <label v-if="capabilities.has('archived-conversations-v2')" class="item">
       <span class="grow">{{ t('info.archive') }}</span>
-      <input type="checkbox" :checked="room.isArchived" @change="set({ isArchived: checked($event) }, () => api.setArchived(room.token, checked($event)))" />
+      <input
+        type="checkbox"
+        :checked="room.isArchived"
+        @change="set({ isArchived: checked($event) }, () => api.setArchived(room.token, checked($event)))"
+      />
     </label>
     <label class="item">
       <span class="grow">{{ t('info.notifications') }}</span>
-      <select class="field select" :value="room.notificationLevel" @change="set({ notificationLevel: selected($event) }, () => api.setNotificationLevel(room.token, selected($event)))">
+      <select
+        class="field select"
+        :value="room.notificationLevel"
+        @change="
+          set({ notificationLevel: selected($event) }, () =>
+            api.setNotificationLevel(room.token, selected($event)),
+          )
+        "
+      >
         <option v-if="room.notificationLevel === 0" :value="0">{{ t('info.notify.0') }}</option>
-        <option v-for="level in [1, 2, 3]" :key="level" :value="level">{{ t(`info.notify.${level}`) }}</option>
+        <option v-for="level in [1, 2, 3]" :key="level" :value="level">
+          {{ t(`info.notify.${level}`) }}
+        </option>
       </select>
     </label>
     <label v-if="capabilities.has('notification-calls')" class="item">
       <span class="grow">{{ t('info.callNotifications') }}</span>
-      <input type="checkbox" :checked="room.notificationCalls === 1" @change="set({ notificationCalls: Number(checked($event)) }, () => api.setCallNotifications(room.token, Number(checked($event))))" />
+      <input
+        type="checkbox"
+        :checked="room.notificationCalls === 1"
+        @change="
+          set({ notificationCalls: Number(checked($event)) }, () =>
+            api.setCallNotifications(room.token, Number(checked($event))),
+          )
+        "
+      />
     </label>
-    <button v-if="capabilities.has('chat-unread')" class="item" @click="set({ unreadMessages: 1 }, () => api.markUnread(room.token))">{{ t('info.markUnread') }}</button>
+    <button
+      v-if="capabilities.has('chat-unread')"
+      class="item"
+      @click="set({ unreadMessages: 1 }, () => api.markUnread(room.token))"
+    >
+      {{ t('info.markUnread') }}
+    </button>
 
     <h2 class="section">{{ t('info.participants') }} ({{ participants.length }})</h2>
-    <button v-if="moderator && isGroup(room)" class="btn" @click="adding = !adding">{{ t('info.add') }}</button>
+    <button v-if="moderator && isGroup(room)" class="btn" @click="adding = !adding">
+      {{ t('info.add') }}
+    </button>
     <ContactSearch v-if="adding" :token="room.token" @pick="add" />
     <ul class="list">
       <li v-for="person in participants" :key="person.attendeeId" class="item person">
-        <AvatarImage :user-id="person.actorType === 'users' ? person.actorId : null" :name="person.displayName" :size="36" :status="person.status" />
+        <AvatarImage
+          :user-id="person.actorType === 'users' ? person.actorId : null"
+          :name="person.displayName"
+          :size="36"
+          :status="person.status"
+        />
         <span class="grow ellipsis">{{ person.displayName }}</span>
-        <span v-if="MODERATOR_TYPES.includes(person.participantType) && isGroup(room)" class="small muted">{{ t('info.moderator') }}</span>
+        <span v-if="MODERATOR_TYPES.includes(person.participantType) && isGroup(room)" class="small muted">{{
+          t('info.moderator')
+        }}</span>
       </li>
     </ul>
     <template v-if="room.canLeaveConversation">

@@ -68,7 +68,8 @@ async function clearData() {
 
 // --- devices
 const devices = shallowRef<MediaDeviceInfo[]>([])
-const ofKind = (kind: MediaDeviceKind) => devices.value.filter((device) => device.kind === kind && device.deviceId)
+const ofKind = (kind: MediaDeviceKind) =>
+  devices.value.filter((device) => device.kind === kind && device.deviceId)
 const canSelectOutput = 'setSinkId' in HTMLMediaElement.prototype
 const preview = useTemplateRef<HTMLVideoElement>('preview')
 const testing = shallowRef<MediaStreamTrack[]>([])
@@ -92,7 +93,8 @@ async function startTest() {
   }
   testing.value = tracks
   const audio = tracks.find((track) => track.kind === 'audio')
-  if (preview.value) preview.value.srcObject = new MediaStream(tracks.filter((track) => track.kind === 'video'))
+  if (preview.value)
+    preview.value.srcObject = new MediaStream(tracks.filter((track) => track.kind === 'video'))
   if (audio) {
     meter = new AudioContext()
     const analyser = meter.createAnalyser()
@@ -117,7 +119,11 @@ function stopTest() {
 }
 function setDevice(key: 'audioDeviceId' | 'videoDeviceId', event: Event) {
   const id = (event.target as HTMLSelectElement).value
-  settings.values.devices = { ...settings.values.devices, [key]: id || undefined, ...(key === 'videoDeviceId' ? { facingMode: undefined } : {}) }
+  settings.values.devices = {
+    ...settings.values.devices,
+    [key]: id || undefined,
+    ...(key === 'videoDeviceId' ? { facingMode: undefined } : {}),
+  }
 }
 
 // --- network test: gathers candidates with the servers that Talk would use
@@ -164,7 +170,11 @@ const pushSteps = computed(() => {
   const date = (value: number | null) => (value ? formatDateTime(value) : '')
   return [
     { name: 'worker', done: push.worker === 'active', detail: t(`settings.worker.${push.worker}`) },
-    { name: 'permission', done: push.permission === 'granted', detail: t(`settings.permission.${push.permission}`) },
+    {
+      name: 'permission',
+      done: push.permission === 'granted',
+      detail: t(`settings.permission.${push.permission}`),
+    },
     { name: 'created', done: push.subscribed, detail: '' },
     { name: 'registered', done: push.subscribed && registeredAt !== null, detail: date(registeredAt) },
     { name: 'activated', done: push.subscribed && activatedAt !== null, detail: date(activatedAt) },
@@ -177,17 +187,31 @@ const isOn = (event: Event) => (event.target as HTMLInputElement).checked
 <template>
   <div class="page">
     <h1>{{ t('nav.settings') }}</h1>
-    <nav class="jump"><a v-for="name in sections" :key="name" :href="`#${name}`" @click.prevent="router.replace({ hash: `#${name}` })">{{ t(`settings.${name}`) }}</a></nav>
+    <nav class="jump">
+      <a
+        v-for="name in sections"
+        :key="name"
+        :href="`#${name}`"
+        @click.prevent="router.replace({ hash: `#${name}` })"
+        >{{ t(`settings.${name}`) }}</a
+      >
+    </nav>
 
     <section id="account">
       <h2>{{ t('settings.account') }}</h2>
       <div class="row">
         <AvatarImage :user-id="user.id" :name="user.displayName" :size="60" />
-        <div><strong>{{ user.displayName }}</strong><p class="muted small">{{ t('settings.server') }}: {{ session.url('') || '/' }}</p></div>
+        <div>
+          <strong>{{ user.displayName }}</strong>
+          <p class="muted small">{{ t('settings.server') }}: {{ session.url('') || '/' }}</p>
+        </div>
       </div>
-      <label v-if="status" class="option"><span>{{ t('settings.status') }}</span>
+      <label v-if="status" class="option"
+        ><span>{{ t('settings.status') }}</span>
         <select class="field" :value="status" @change="setStatus(($event.target as HTMLSelectElement).value)">
-          <option v-for="name in ['online', 'away', 'dnd', 'invisible']" :key="name" :value="name">{{ t(`settings.status.${name}`) }}</option>
+          <option v-for="name in ['online', 'away', 'dnd', 'invisible']" :key="name" :value="name">
+            {{ t(`settings.status.${name}`) }}
+          </option>
         </select>
       </label>
       <div class="row">
@@ -198,26 +222,47 @@ const isOn = (event: Event) => (event.target as HTMLInputElement).checked
 
     <section id="appearance">
       <h2>{{ t('settings.appearance') }}</h2>
-      <label class="option"><span>{{ t('settings.theme') }}</span>
+      <label class="option"
+        ><span>{{ t('settings.theme') }}</span>
         <select v-model="settings.values.theme" class="field" data-testid="theme">
-          <option v-for="name in ['system', 'light', 'dark', 'amoled']" :key="name" :value="name">{{ t(`settings.theme.${name}`) }}</option>
+          <option v-for="name in ['system', 'light', 'dark', 'amoled']" :key="name" :value="name">
+            {{ t(`settings.theme.${name}`) }}
+          </option>
         </select>
       </label>
-      <label class="option"><span>{{ t('settings.accent') }}</span>
-        <input type="color" :value="settings.values.accent || settings.brandColor" @input="settings.values.accent = ($event.target as HTMLInputElement).value" />
+      <label class="option"
+        ><span>{{ t('settings.accent') }}</span>
+        <input
+          type="color"
+          :value="settings.values.accent || settings.brandColor"
+          @input="settings.values.accent = ($event.target as HTMLInputElement).value"
+        />
       </label>
-      <label class="option"><span>{{ t('settings.fontSize') }}</span><input v-model.number="settings.values.fontSize" type="range" min="12" max="22" /></label>
-      <label class="option"><span>{{ t('settings.compact') }}</span><input v-model="settings.values.compact" type="checkbox" /></label>
-      <label class="option"><span>{{ t('settings.motion') }}</span><input v-model="settings.values.reducedMotion" type="checkbox" /></label>
-      <label class="option"><span>{{ t('settings.language') }}</span>
+      <label class="option"
+        ><span>{{ t('settings.fontSize') }}</span
+        ><input v-model.number="settings.values.fontSize" type="range" min="12" max="22"
+      /></label>
+      <label class="option"
+        ><span>{{ t('settings.compact') }}</span
+        ><input v-model="settings.values.compact" type="checkbox"
+      /></label>
+      <label class="option"
+        ><span>{{ t('settings.motion') }}</span
+        ><input v-model="settings.values.reducedMotion" type="checkbox"
+      /></label>
+      <label class="option"
+        ><span>{{ t('settings.language') }}</span>
         <select v-model="settings.values.language" class="field" data-testid="language">
           <option value="auto">{{ t('settings.language.auto') }}</option>
           <option v-for="code in languages" :key="code" :value="code">{{ languageName(code) }}</option>
         </select>
       </label>
-      <label class="option"><span>{{ t('settings.hourCycle') }}</span>
+      <label class="option"
+        ><span>{{ t('settings.hourCycle') }}</span>
         <select v-model="settings.values.hourCycle" class="field">
-          <option v-for="name in ['auto', 'h23', 'h12']" :key="name" :value="name">{{ t(`settings.hourCycle.${name}`) }}</option>
+          <option v-for="name in ['auto', 'h23', 'h12']" :key="name" :value="name">
+            {{ t(`settings.hourCycle.${name}`) }}
+          </option>
         </select>
       </label>
     </section>
@@ -226,11 +271,20 @@ const isOn = (event: Event) => (event.target as HTMLInputElement).checked
       <h2>{{ t('settings.notifications') }}</h2>
       <div class="option">
         <span
-          >{{ t('settings.push') }}<br /><span class="small muted" data-testid="push-state" :data-state="push.state">{{
-            t(`settings.push.state.${push.state}`)
-          }}</span></span
+          >{{ t('settings.push') }}<br /><span
+            class="small muted"
+            data-testid="push-state"
+            :data-state="push.state"
+            >{{ t(`settings.push.state.${push.state}`) }}</span
+          ></span
         >
-        <button v-if="push.enabled" class="btn" :disabled="push.busy" data-testid="push-disable" @click="push.disable">
+        <button
+          v-if="push.enabled"
+          class="btn"
+          :disabled="push.busy"
+          data-testid="push-disable"
+          @click="push.disable"
+        >
           {{ t('settings.push.disable') }}
         </button>
         <button
@@ -259,7 +313,13 @@ const isOn = (event: Event) => (event.target as HTMLInputElement).checked
 
       <h3>{{ t('settings.push.steps') }}</h3>
       <ol class="steps" data-testid="push-steps">
-        <li v-for="step in pushSteps" :key="step.name" :class="{ done: step.done }" :data-step="step.name" :data-done="step.done">
+        <li
+          v-for="step in pushSteps"
+          :key="step.name"
+          :class="{ done: step.done }"
+          :data-step="step.name"
+          :data-done="step.done"
+        >
           <component :is="step.done ? CircleCheck : Circle" :size="18" aria-hidden="true" />
           <span>{{ t(`settings.step.${step.name}`) }}</span>
           <span class="muted small">{{ step.detail }}</span>
@@ -270,7 +330,12 @@ const isOn = (event: Event) => (event.target as HTMLInputElement).checked
       </p>
       <p class="small muted">{{ t('settings.diag.lastPush') }}: {{ when(push.diagnostics.lastPushAt) }}</p>
       <div v-if="push.enabled" class="row">
-        <button class="btn" :disabled="push.busy || push.state !== 'active'" data-testid="push-test" @click="push.test">
+        <button
+          class="btn"
+          :disabled="push.busy || push.state !== 'active'"
+          data-testid="push-test"
+          @click="push.test"
+        >
           {{ t('settings.push.test') }}
         </button>
         <button class="btn" :disabled="push.busy" data-testid="push-repair" @click="push.repair">
@@ -285,40 +350,86 @@ const isOn = (event: Event) => (event.target as HTMLInputElement).checked
 
     <section id="calls">
       <h2>{{ t('settings.calls') }}</h2>
-      <label class="option"><span>{{ t('settings.microphone') }}</span>
-        <select class="field" :value="settings.values.devices.audioDeviceId ?? ''" @change="setDevice('audioDeviceId', $event)">
+      <label class="option"
+        ><span>{{ t('settings.microphone') }}</span>
+        <select
+          class="field"
+          :value="settings.values.devices.audioDeviceId ?? ''"
+          @change="setDevice('audioDeviceId', $event)"
+        >
           <option value="">{{ t('settings.defaultDevice') }}</option>
-          <option v-for="device in ofKind('audioinput')" :key="device.deviceId" :value="device.deviceId">{{ device.label || device.deviceId.slice(0, 8) }}</option>
+          <option v-for="device in ofKind('audioinput')" :key="device.deviceId" :value="device.deviceId">
+            {{ device.label || device.deviceId.slice(0, 8) }}
+          </option>
         </select>
       </label>
-      <label class="option"><span>{{ t('settings.camera') }}</span>
-        <select class="field" :value="settings.values.devices.videoDeviceId ?? ''" @change="setDevice('videoDeviceId', $event)">
+      <label class="option"
+        ><span>{{ t('settings.camera') }}</span>
+        <select
+          class="field"
+          :value="settings.values.devices.videoDeviceId ?? ''"
+          @change="setDevice('videoDeviceId', $event)"
+        >
           <option value="">{{ t('settings.defaultDevice') }}</option>
-          <option v-for="device in ofKind('videoinput')" :key="device.deviceId" :value="device.deviceId">{{ device.label || device.deviceId.slice(0, 8) }}</option>
+          <option v-for="device in ofKind('videoinput')" :key="device.deviceId" :value="device.deviceId">
+            {{ device.label || device.deviceId.slice(0, 8) }}
+          </option>
         </select>
       </label>
-      <label v-if="canSelectOutput && ofKind('audiooutput').length" class="option"><span>{{ t('settings.output') }}</span>
+      <label v-if="canSelectOutput && ofKind('audiooutput').length" class="option"
+        ><span>{{ t('settings.output') }}</span>
         <select v-model="settings.values.outputDeviceId" class="field">
           <option value="">{{ t('settings.defaultDevice') }}</option>
-          <option v-for="device in ofKind('audiooutput')" :key="device.deviceId" :value="device.deviceId">{{ device.label || device.deviceId.slice(0, 8) }}</option>
+          <option v-for="device in ofKind('audiooutput')" :key="device.deviceId" :value="device.deviceId">
+            {{ device.label || device.deviceId.slice(0, 8) }}
+          </option>
         </select>
       </label>
-      <label class="option"><span>{{ t('settings.quality') }}</span>
+      <label class="option"
+        ><span>{{ t('settings.quality') }}</span>
         <select v-model="settings.values.devices.videoQuality" class="field">
-          <option v-for="name in ['low', 'medium', 'high']" :key="name" :value="name">{{ t(`settings.quality.${name}`) }}</option>
+          <option v-for="name in ['low', 'medium', 'high']" :key="name" :value="name">
+            {{ t(`settings.quality.${name}`) }}
+          </option>
         </select>
       </label>
       <video v-show="testing.length" ref="preview" autoplay muted playsinline />
       <meter v-if="testing.length" :value="level" max="1" />
-      <button class="btn" :disabled="call.active" @click="testing.length ? stopTest() : startTest()">{{ t(testing.length ? 'settings.stopTest' : 'settings.testDevices') }}</button>
-      <div class="option"><span>{{ t('settings.network') }}</span><button class="btn" :disabled="networkBusy" @click="testNetwork">{{ t('settings.network.run') }}</button></div>
-      <dl v-if="network"><template v-for="(ok, name) in network" :key="name"><template v-if="name !== 'prflx'"><dt>{{ t(`settings.network.${name}`) }}</dt><dd>{{ yesNo(ok) }}</dd></template></template></dl>
+      <button class="btn" :disabled="call.active" @click="testing.length ? stopTest() : startTest()">
+        {{ t(testing.length ? 'settings.stopTest' : 'settings.testDevices') }}
+      </button>
+      <div class="option">
+        <span>{{ t('settings.network') }}</span
+        ><button class="btn" :disabled="networkBusy" @click="testNetwork">
+          {{ t('settings.network.run') }}
+        </button>
+      </div>
+      <dl v-if="network">
+        <template v-for="(ok, name) in network" :key="name"
+          ><template v-if="name !== 'prflx'"
+            ><dt>{{ t(`settings.network.${name}`) }}</dt>
+            <dd>{{ yesNo(ok) }}</dd></template
+          ></template
+        >
+      </dl>
     </section>
 
     <section id="privacy">
       <h2>{{ t('settings.privacy') }}</h2>
-      <label class="option"><span>{{ t('settings.readStatus') }}</span><input type="checkbox" :checked="privacy.read_status_privacy === 0" @change="setPrivacy('read_status_privacy', isOn($event))" /></label>
-      <label v-if="capabilities.has('typing-privacy')" class="option"><span>{{ t('settings.typing') }}</span><input type="checkbox" :checked="privacy.typing_privacy === 0" @change="setPrivacy('typing_privacy', isOn($event))" /></label>
+      <label class="option"
+        ><span>{{ t('settings.readStatus') }}</span
+        ><input
+          type="checkbox"
+          :checked="privacy.read_status_privacy === 0"
+          @change="setPrivacy('read_status_privacy', isOn($event))"
+      /></label>
+      <label v-if="capabilities.has('typing-privacy')" class="option"
+        ><span>{{ t('settings.typing') }}</span
+        ><input
+          type="checkbox"
+          :checked="privacy.typing_privacy === 0"
+          @change="setPrivacy('typing_privacy', isOn($event))"
+      /></label>
       <p class="muted small">{{ t('settings.localData') }}</p>
       <button class="btn danger" @click="clearData">{{ t('settings.clear') }}</button>
     </section>
@@ -326,17 +437,37 @@ const isOn = (event: Event) => (event.target as HTMLInputElement).checked
     <section id="about">
       <h2>{{ t('settings.about') }}</h2>
       <dl>
-        <dt>{{ t('settings.version') }}</dt><dd>{{ version }}</dd>
-        <dt>{{ t('settings.build') }}</dt><dd>{{ build }}</dd>
-        <dt>Nextcloud</dt><dd>{{ capabilities.raw.version }}</dd>
-        <dt>{{ t('settings.talkVersion') }}</dt><dd>{{ capabilities.raw.talk?.version ?? '–' }}</dd>
+        <dt>{{ t('settings.version') }}</dt>
+        <dd>{{ version }}</dd>
+        <dt>{{ t('settings.build') }}</dt>
+        <dd>{{ build }}</dd>
+        <dt>Nextcloud</dt>
+        <dd>{{ capabilities.raw.version }}</dd>
+        <dt>{{ t('settings.talkVersion') }}</dt>
+        <dd>{{ capabilities.raw.talk?.version ?? '–' }}</dd>
       </dl>
       <p class="links">
         <a :href="source" target="_blank" rel="noopener noreferrer">{{ t('settings.source') }}</a>
-        <a :href="`${source}/blob/main/LICENSE`" target="_blank" rel="noopener noreferrer">{{ t('settings.license') }}: AGPL-3.0-or-later</a>
-        <a :href="`${source}/blob/main/THIRD_PARTY_NOTICES.md`" target="_blank" rel="noopener noreferrer">{{ t('settings.notices') }}</a>
-        <a v-if="config.branding.supportUrl" :href="config.branding.supportUrl" target="_blank" rel="noopener noreferrer">{{ t('settings.support') }}</a>
-        <a v-if="config.branding.privacyUrl" :href="config.branding.privacyUrl" target="_blank" rel="noopener noreferrer">{{ t('settings.privacyPolicy') }}</a>
+        <a :href="`${source}/blob/main/LICENSE`" target="_blank" rel="noopener noreferrer"
+          >{{ t('settings.license') }}: AGPL-3.0-or-later</a
+        >
+        <a :href="`${source}/blob/main/THIRD_PARTY_NOTICES.md`" target="_blank" rel="noopener noreferrer">{{
+          t('settings.notices')
+        }}</a>
+        <a
+          v-if="config.branding.supportUrl"
+          :href="config.branding.supportUrl"
+          target="_blank"
+          rel="noopener noreferrer"
+          >{{ t('settings.support') }}</a
+        >
+        <a
+          v-if="config.branding.privacyUrl"
+          :href="config.branding.privacyUrl"
+          target="_blank"
+          rel="noopener noreferrer"
+          >{{ t('settings.privacyPolicy') }}</a
+        >
       </p>
       <p class="small muted">{{ t('settings.independent') }}</p>
     </section>

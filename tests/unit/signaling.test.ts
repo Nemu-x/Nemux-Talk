@@ -40,7 +40,11 @@ const open = () => {
   return { signaling, socket }
 }
 const greet = (socket: FakeSocket, sessionid: string) =>
-  socket.receive({ id: socket.last().id, type: 'hello', hello: { sessionid, resumeid: `resume-${sessionid}` } })
+  socket.receive({
+    id: socket.last().id,
+    type: 'hello',
+    hello: { sessionid, resumeid: `resume-${sessionid}` },
+  })
 
 beforeEach(() => {
   vi.useFakeTimers()
@@ -58,7 +62,10 @@ it('says hello with the newest version that both sides know, then joins the room
   const { signaling, socket } = open()
   expect(socket.last()).toMatchObject({
     type: 'hello',
-    hello: { version: '2.0', auth: { url: expect.stringContaining('/cloud/ocs/v2.php/'), params: { token: 'jwt' } } },
+    hello: {
+      version: '2.0',
+      auth: { url: expect.stringContaining('/cloud/ocs/v2.php/'), params: { token: 'jwt' } },
+    },
   })
   const joined = signaling.joinRoom('abcd', 'nc-session')
   greet(socket, 's1')
@@ -99,7 +106,11 @@ it('follows who is in the call', () => {
   greet(socket, 's1')
   socket.receive({
     type: 'event',
-    event: { target: 'room', type: 'join', join: [{ sessionid: 's2', userid: 'bob', user: { displayname: 'Bob' } }] },
+    event: {
+      target: 'room',
+      type: 'join',
+      join: [{ sessionid: 's2', userid: 'bob', user: { displayname: 'Bob' } }],
+    },
   })
   socket.receive({
     type: 'event',
@@ -108,7 +119,10 @@ it('follows who is in the call', () => {
   expect(signaling.users).toMatchObject([{ sessionId: 's2', userId: 'bob', displayName: 'Bob', inCall: 7 }])
   const ended = vi.fn()
   signaling.on('callEnded', ended)
-  socket.receive({ type: 'event', event: { target: 'participants', type: 'update', update: { all: true, incall: 0 } } })
+  socket.receive({
+    type: 'event',
+    event: { target: 'participants', type: 'update', update: { all: true, incall: 0 } },
+  })
   expect(ended).toHaveBeenCalledOnce()
   expect(signaling.users[0]!.inCall).toBe(0)
 })

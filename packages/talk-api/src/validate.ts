@@ -115,9 +115,7 @@ export function parseRoom(value: unknown): Room | null {
 }
 
 export function parseRooms(value: unknown): Room[] {
-  return Array.isArray(value)
-    ? value.map(parseRoom).filter((room): room is Room => room !== null)
-    : []
+  return Array.isArray(value) ? value.map(parseRoom).filter((room): room is Room => room !== null) : []
 }
 
 export function parseParticipants(value: unknown): Participant[] {

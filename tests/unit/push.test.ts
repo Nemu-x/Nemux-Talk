@@ -1,3 +1,4 @@
+import 'fake-indexeddb/auto'
 import {
   base64UrlEncode,
   buildNotification,
@@ -5,6 +6,10 @@ import {
   defaultPreferences,
   describe as describeError,
   isIsolatedScope,
+  isNew,
+  loadDiagnostics,
+  loadPreferences,
+  savePreferences,
   type NotificationEvent,
   parsePush,
   PushClient,
@@ -23,14 +28,25 @@ const event = (patch: object = {}): NotificationEvent => {
 
 describe('parsePush', () => {
   it('accepts what the server sends', () => {
-    expect(parsePush({ v: 1, t: 'activation', token: 'a'.repeat(32) })).toEqual({ kind: 'activation', token: 'a'.repeat(32) })
+    expect(parsePush({ v: 1, t: 'activation', token: 'a'.repeat(32) })).toEqual({
+      kind: 'activation',
+      token: 'a'.repeat(32),
+    })
     expect(parsePush({ v: 1, t: 'test', id: ID })).toEqual({ kind: 'test', id: ID })
     expect(parsePush({ v: 1, t: 'close', room: 'abcd1234' })).toEqual({ kind: 'close', room: 'abcd1234' })
     expect(event()).toMatchObject({ kind: 'message', room: 'abcd1234', title: 'Alice', expires: 2000 })
   })
 
   it('treats everything else as unknown', () => {
-    for (const raw of [null, 'x', [], {}, { ...message, v: 2 }, { ...message, t: 'evil' }, { ...message, id: '../x' }]) {
+    for (const raw of [
+      null,
+      'x',
+      [],
+      {},
+      { ...message, v: 2 },
+      { ...message, t: 'evil' },
+      { ...message, id: '../x' },
+    ]) {
       expect(parsePush(raw)).toEqual({ kind: 'unknown' })
     }
     expect(parsePush({ v: 1, t: 'activation', token: 'https://evil.example' })).toEqual({ kind: 'unknown' })
@@ -50,7 +66,10 @@ describe('buildNotification', () => {
 
   it('shows the text only when previews are on', () => {
     expect(view()).toMatchObject({ title: 'Alice', options: { body: 'Hi', tag: 'chat:abcd1234' } })
-    expect(view({}, { preview: false })).toMatchObject({ title: 'Nemux Talk', options: { body: 'New message' } })
+    expect(view({}, { preview: false })).toMatchObject({
+      title: 'Nemux Talk',
+      options: { body: 'New message' },
+    })
     expect(view({ title: undefined, body: undefined }, { locale: 'ru' }).options.body).toBe('Новое сообщение')
   })
 
@@ -63,7 +82,10 @@ describe('buildNotification', () => {
 
   it('does not ring for a call that is long over', () => {
     const late = view({ t: 'call', title: 'Alice would like to talk with you' }, {}, 2_200_000)
-    expect(late).toMatchObject({ title: 'Nemux Talk', options: { body: 'Missed call', requireInteraction: false } })
+    expect(late).toMatchObject({
+      title: 'Nemux Talk',
+      options: { body: 'Missed call', requireInteraction: false },
+    })
   })
 
   it('keeps messages apart when grouping is off', () => {
@@ -164,7 +186,9 @@ describe('PushClient', () => {
 
   it('says so when the server cannot reach the push service', async () => {
     const client = new PushClient(http(() => ({ active: false, sent: false })))
-    await expect(client.register(registration, defaultPreferences)).rejects.toEqual(new PushError('push-service'))
+    await expect(client.register(registration, defaultPreferences)).rejects.toEqual(
+      new PushError('push-service'),
+    )
   })
 
   it('removes only its own subscription', async () => {
@@ -172,7 +196,11 @@ describe('PushClient', () => {
     const api = http(() => null)
     await new PushClient(api).unregister(registration)
     expect(api.calls).toEqual([
-      { method: 'DELETE', route: '/apps/nemux_talk/api/v1/push', body: { endpoint: 'https://push.example.com/mine' } },
+      {
+        method: 'DELETE',
+        route: '/apps/nemux_talk/api/v1/push',
+        body: { endpoint: 'https://push.example.com/mine' },
+      },
     ])
     expect(current).toBeNull()
   })
@@ -181,4 +209,23 @@ describe('PushClient', () => {
 it('keeps endpoints out of error texts', () => {
   expect(describeError(new TypeError('https://push.example.com/secret'))).toBe('TypeError')
   expect(describeError(new PushError('push-service'))).toBe('push-service')
+})
+
+describe('storage shared with the worker', () => {
+  it('does not lose changes that happen at the same time', async () => {
+    await Promise.all([savePreferences({ owner: 'alice' }), savePreferences({ locale: 'ru' })])
+    expect(await loadPreferences()).toMatchObject({ owner: 'alice', locale: 'ru', preview: true })
+  })
+
+  it('recognises a push that was delivered twice', async () => {
+    expect(await isNew(ID)).toBe(true)
+    expect(await isNew(ID)).toBe(false)
+    expect(await isNew('ffffffffffffffff')).toBe(true)
+  })
+
+  it('remembers why the last registration failed', async () => {
+    const client = new PushClient({ ocs: () => Promise.reject(new ApiError(429, 'Too many')) })
+    await expect(client.register({} as ServiceWorkerRegistration, defaultPreferences)).rejects.toThrow()
+    expect((await loadDiagnostics()).lastError).toBe('HTTP 429: Too many')
+  })
 })

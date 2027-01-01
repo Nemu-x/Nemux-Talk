@@ -19,7 +19,13 @@ const list = computed(() =>
   <div class="overlay" @click.self="emit('close')" @keydown.esc="emit('close')">
     <div class="dialog" role="dialog" aria-modal="true" :aria-label="title">
       <h2>{{ title }}</h2>
-      <input v-model="query" class="field" type="search" :placeholder="t('common.search')" :aria-label="t('common.search')" />
+      <input
+        v-model="query"
+        class="field"
+        type="search"
+        :placeholder="t('common.search')"
+        :aria-label="t('common.search')"
+      />
       <ul class="list">
         <li v-for="room in list" :key="room.token">
           <button class="item" @click="emit('pick', room.token)">

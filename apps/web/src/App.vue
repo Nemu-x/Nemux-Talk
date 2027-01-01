@@ -108,7 +108,13 @@ function update() {
     <div v-if="canUpdate" class="toast">
       {{ t('update.available') }} <button class="btn primary" @click="update">{{ t('update.apply') }}</button>
     </div>
-    <div v-for="toast in ui.toasts" :key="toast.id" class="toast" :class="toast.kind" @click="ui.dismiss(toast.id)">
+    <div
+      v-for="toast in ui.toasts"
+      :key="toast.id"
+      class="toast"
+      :class="toast.kind"
+      @click="ui.dismiss(toast.id)"
+    >
       {{ toast.text }}
     </div>
   </div>

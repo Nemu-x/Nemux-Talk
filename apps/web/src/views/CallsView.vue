@@ -41,7 +41,9 @@ const open = (token: string) => router.push({ name: 'chat', params: { token } })
             <AvatarImage :room="room" />
             <span class="grow">
               <span class="ellipsis block">{{ room.displayName }}</span>
-              <span class="small muted ellipsis block">{{ room.lastMessage ? plainText(room.lastMessage) : '' }}</span>
+              <span class="small muted ellipsis block">{{
+                room.lastMessage ? plainText(room.lastMessage) : ''
+              }}</span>
             </span>
             <time class="small muted">{{ formatListTime(room.lastActivity) }}</time>
           </button>

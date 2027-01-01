@@ -51,7 +51,8 @@ export function mergeMessages(current: ChatMessage[], incoming: ChatMessage[]): 
     if (INVISIBLE.has(message.systemMessage)) {
       if (target && 'message' in target) {
         const known = byId.get(target.id)
-        if (known) byId.set(target.id, { ...target, reactionsSelf: target.reactionsSelf ?? known.reactionsSelf })
+        if (known)
+          byId.set(target.id, { ...target, reactionsSelf: target.reactionsSelf ?? known.reactionsSelf })
       }
       if (message.systemMessage === 'thread_created' || message.systemMessage === 'thread_renamed') continue
     } else {
@@ -77,7 +78,9 @@ export const useChat = defineStore('chat', () => {
   const lastCommonRead = ref(0)
   const unreadFrom = ref(0)
   const room = computed<Room | undefined>(() => useRooms().byToken.get(token.value))
-  const busy = computed(() => uploads.value.length > 0 || outbox.value.some((item) => item.state === 'sending'))
+  const busy = computed(
+    () => uploads.value.length > 0 || outbox.value.some((item) => item.state === 'sending'),
+  )
   let controller = new AbortController()
   let lastKnown = 0
 
@@ -104,7 +107,9 @@ export const useChat = defineStore('chat', () => {
       }
       if (signal.aborted) return
       // Needed for presence and typing; reading the chat works without it.
-      void useRealtime().enter(nextToken).catch(() => undefined)
+      void useRealtime()
+        .enter(nextToken)
+        .catch(() => undefined)
       unreadFrom.value = info.unreadMessages ? info.lastReadMessage : 0
       const page = await api.history(nextToken, { limit: PAGE, threadId: thread, includeLast: true })
       if (signal.aborted) return
@@ -209,7 +214,11 @@ export const useChat = defineStore('chat', () => {
   async function jumpToLatest(): Promise<void> {
     if (atLatest.value) return
     const { signal } = controller
-    const page = await services().api.history(token.value, { limit: PAGE, threadId: threadId.value, includeLast: true })
+    const page = await services().api.history(token.value, {
+      limit: PAGE,
+      threadId: threadId.value,
+      includeLast: true,
+    })
     if (signal.aborted) return
     atLatest.value = true
     messages.value = mergeMessages([], page.messages)
@@ -221,7 +230,9 @@ export const useChat = defineStore('chat', () => {
     const last = messages.value.at(-1)
     if (!current || !last || document.hidden) return
     if (!current.unreadMessages && current.lastReadMessage >= last.id) return
-    await services().api.markRead(current.token, last.id).catch(() => undefined)
+    await services()
+      .api.markRead(current.token, last.id)
+      .catch(() => undefined)
     useRooms().patch(current.token, {
       unreadMessages: 0,
       unreadMention: false,

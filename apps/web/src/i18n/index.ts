@@ -26,7 +26,7 @@ function base(tag: string): string {
 type Params = Record<string, string | number>
 
 export function translate(tag: string, key: string, params: Params = {}): string {
-  const catalog = catalogs[base(tag)] ?? en
+  const catalog = catalogs[base(tag)] ?? (en as Messages)
   const candidates =
     typeof params.count === 'number'
       ? [`${key}_${new Intl.PluralRules(tag).select(params.count)}`, `${key}_other`, key]
@@ -44,7 +44,9 @@ const clock = (): Intl.DateTimeFormatOptions =>
   hourCycle.value === 'auto' ? {} : { hourCycle: hourCycle.value }
 
 export const formatTime = (seconds: number): string =>
-  new Intl.DateTimeFormat(locale.value, { hour: '2-digit', minute: '2-digit', ...clock() }).format(seconds * 1000)
+  new Intl.DateTimeFormat(locale.value, { hour: '2-digit', minute: '2-digit', ...clock() }).format(
+    seconds * 1000,
+  )
 
 export const formatDateTime = (ms: number): string =>
   new Intl.DateTimeFormat(locale.value, { dateStyle: 'medium', timeStyle: 'short', ...clock() }).format(ms)

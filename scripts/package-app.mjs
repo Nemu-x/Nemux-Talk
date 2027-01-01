@@ -6,7 +6,9 @@ import { fileURLToPath } from 'node:url'
 const root = fileURLToPath(new URL('..', import.meta.url))
 const stage = `${root}/build/nemux_talk`
 const { version } = JSON.parse(readFileSync(`${root}/package.json`, 'utf8'))
-const declared = /<version>([^<]+)<\/version>/.exec(readFileSync(`${root}/apps/nextcloud-app/appinfo/info.xml`, 'utf8'))?.[1]
+const declared = /<version>([^<]+)<\/version>/.exec(
+  readFileSync(`${root}/apps/nextcloud-app/appinfo/info.xml`, 'utf8'),
+)?.[1]
 if (declared !== version) throw new Error(`info.xml has version ${declared}, package.json has ${version}`)
 if (!existsSync(`${root}/dist/web/worker.js`)) throw new Error('Run "npm run build" first')
 
@@ -24,8 +26,16 @@ const time = execFileSync('git', ['log', '-1', '--format=%ct'], { cwd: root, enc
 execFileSync(
   'tar',
   [
-    '--sort=name', '--owner=0', '--group=0', '--numeric-owner', '--mode=u=rwX,go=rX', `--mtime=@${time}`,
-    '--use-compress-program=gzip -n -9', '-cf', 'nemux_talk.tar.gz', 'nemux_talk',
+    '--sort=name',
+    '--owner=0',
+    '--group=0',
+    '--numeric-owner',
+    '--mode=u=rwX,go=rX',
+    `--mtime=@${time}`,
+    '--use-compress-program=gzip -n -9',
+    '-cf',
+    'nemux_talk.tar.gz',
+    'nemux_talk',
   ],
   { cwd: `${root}/build`, stdio: 'inherit' },
 )
@@ -40,7 +50,9 @@ function licenses() {
     const folder = `${root}/${path}`
     if (!existsSync(folder)) continue
     const file = readdirSync(folder).find((name) => /^licen[cs]e/i.test(name))
-    const text = file ? readFileSync(`${folder}/${file}`, 'utf8').trim() : `Licence: ${info.license ?? 'see the package'}`
+    const text = file
+      ? readFileSync(`${folder}/${file}`, 'utf8').trim()
+      : `Licence: ${info.license ?? 'see the package'}`
     parts.push(`${path.split('node_modules/').pop()} ${info.version}\n\n${text}`)
   }
   return `${parts.join(`\n\n${'-'.repeat(72)}\n\n`)}\n`

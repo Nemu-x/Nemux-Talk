@@ -54,18 +54,31 @@ const status = (item: ContactSuggestion) => (item.status ? item.status.status : 
 
 <template>
   <div>
-    <input v-model="query" class="field" type="search" :placeholder="t('contacts.find')" :aria-label="t('contacts.find')" />
+    <input
+      v-model="query"
+      class="field"
+      type="search"
+      :placeholder="t('contacts.find')"
+      :aria-label="t('contacts.find')"
+    />
     <p v-if="error" class="note" role="alert">{{ errorText(error) }}</p>
     <p v-else-if="state === 'idle'" class="note muted small">{{ t('contacts.hint') }}</p>
     <p v-else-if="state === 'loading'" class="note muted">{{ t('common.loading') }}</p>
     <p v-else-if="!results.length" class="note muted">{{ t('contacts.empty') }}</p>
     <ul class="list">
       <li v-for="item in results" :key="`${item.source}:${item.id}`">
-        <button class="item" :aria-pressed="selected.includes(item.id)" data-testid="contact" @click="emit('pick', item)">
+        <button
+          class="item"
+          :aria-pressed="selected.includes(item.id)"
+          data-testid="contact"
+          @click="emit('pick', item)"
+        >
           <AvatarImage :user-id="item.id" :name="item.label" :size="40" :status="status(item)" />
           <span class="grow">
             <span class="ellipsis block">{{ item.label }}</span>
-            <span v-if="item.status && item.status.message" class="small muted ellipsis block">{{ item.status.message }}</span>
+            <span v-if="item.status && item.status.message" class="small muted ellipsis block">{{
+              item.status.message
+            }}</span>
           </span>
           <slot name="action" :contact="item" />
         </button>

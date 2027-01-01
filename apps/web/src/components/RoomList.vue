@@ -28,7 +28,9 @@ const scrollTop = ref(0)
 const height = ref(600)
 const rowHeight = computed(() => (settings.values.compact ? 54 : 68))
 const first = computed(() => Math.max(0, Math.floor(scrollTop.value / rowHeight.value) - 6))
-const slice = computed(() => visible.value.slice(first.value, first.value + Math.ceil(height.value / rowHeight.value) + 12))
+const slice = computed(() =>
+  visible.value.slice(first.value, first.value + Math.ceil(height.value / rowHeight.value) + 12),
+)
 
 const observer = new ResizeObserver(([entry]) => (height.value = entry?.contentRect.height ?? 600))
 function shortcut(event: KeyboardEvent) {
@@ -64,7 +66,13 @@ function preview(room: Room): string {
       <h1>{{ t('nav.chats') }}</h1>
       <label class="search">
         <Search :size="18" aria-hidden="true" />
-        <input ref="search" v-model="query" type="search" :placeholder="t('common.search')" :aria-label="t('common.search')" />
+        <input
+          ref="search"
+          v-model="query"
+          type="search"
+          :placeholder="t('common.search')"
+          :aria-label="t('common.search')"
+        />
       </label>
       <div class="filters" role="group">
         <button v-for="name in filters" :key="name" :aria-pressed="filter === name" @click="filter = name">
@@ -97,11 +105,18 @@ function preview(room: Room): string {
               <span class="line">
                 <Star v-if="room.isFavorite" :size="13" aria-hidden="true" />
                 <strong class="ellipsis grow">{{ room.displayName }}</strong>
-                <BellOff v-if="room.notificationLevel === NotificationLevel.Never" :size="14" class="muted" aria-hidden="true" />
+                <BellOff
+                  v-if="room.notificationLevel === NotificationLevel.Never"
+                  :size="14"
+                  class="muted"
+                  aria-hidden="true"
+                />
                 <time class="small muted">{{ formatListTime(room.lastActivity) }}</time>
               </span>
               <span class="line">
-                <span v-if="room.hasCall" class="call ellipsis grow"><Phone :size="14" /> {{ t('chats.activeCall') }}</span>
+                <span v-if="room.hasCall" class="call ellipsis grow"
+                  ><Phone :size="14" /> {{ t('chats.activeCall') }}</span
+                >
                 <span v-else class="muted ellipsis grow">{{ preview(room) }}</span>
                 <AtSign v-if="room.unreadMention" :size="16" class="mention" aria-hidden="true" />
                 <span

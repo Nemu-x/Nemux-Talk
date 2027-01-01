@@ -74,7 +74,9 @@ export const useSettings = defineStore('settings', () => {
     root.style.setProperty('--on-accent', readableOn(accent))
     root.style.setProperty('--font-size', `${values.fontSize}px`)
   })
-  watch(locale, (value) => void savePreferences({ locale: value }).catch(() => undefined), { immediate: true })
+  watch(locale, (value) => void savePreferences({ locale: value }).catch(() => undefined), {
+    immediate: true,
+  })
 
   function reset(): void {
     Object.assign(values, structuredClone(defaults))

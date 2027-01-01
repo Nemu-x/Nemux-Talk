@@ -54,7 +54,9 @@ const createGroup = () =>
     const room = await api.createGroup(name.value.trim(), isPublic.value)
     const failed: string[] = []
     for (const member of members.value) {
-      await api.addParticipant(room.token, member.id, member.source || 'users').catch(() => failed.push(member.label))
+      await api
+        .addParticipant(room.token, member.id, member.source || 'users')
+        .catch(() => failed.push(member.label))
     }
     if (failed.length) ui.toast(t('contacts.partial', { names: failed.join(', ') }), 'error')
     return room
@@ -65,19 +67,43 @@ const createGroup = () =>
   <div class="page">
     <div class="row head">
       <h1 class="grow">{{ t('nav.contacts') }}</h1>
-      <button v-if="canCreate" class="btn" :aria-pressed="grouping" data-testid="new-group" @click="grouping = !grouping">
+      <button
+        v-if="canCreate"
+        class="btn"
+        :aria-pressed="grouping"
+        data-testid="new-group"
+        @click="grouping = !grouping"
+      >
         {{ grouping ? t('common.cancel') : t('contacts.newGroup') }}
       </button>
-      <button v-if="capabilities.has('note-to-self')" class="btn" @click="guarded(() => api.noteToSelf())">{{ t('chats.noteToSelf') }}</button>
+      <button v-if="capabilities.has('note-to-self')" class="btn" @click="guarded(() => api.noteToSelf())">
+        {{ t('chats.noteToSelf') }}
+      </button>
     </div>
     <form v-if="grouping" class="group" @submit.prevent="createGroup">
-      <input v-model="name" class="field" required maxlength="255" :placeholder="t('contacts.groupName')" :aria-label="t('contacts.groupName')" />
+      <input
+        v-model="name"
+        class="field"
+        required
+        maxlength="255"
+        :placeholder="t('contacts.groupName')"
+        :aria-label="t('contacts.groupName')"
+      />
       <label class="row"><input v-model="isPublic" type="checkbox" /> {{ t('contacts.public') }}</label>
-      <p class="muted">{{ t('contacts.selected', { count: members.length }) }}<template v-if="members.length">: {{ members.map((item) => item.label).join(', ') }}</template></p>
+      <p class="muted">
+        {{ t('contacts.selected', { count: members.length })
+        }}<template v-if="members.length">: {{ members.map((item) => item.label).join(', ') }}</template>
+      </p>
       <button class="btn primary" :disabled="busy || !name.trim()">{{ t('contacts.create') }}</button>
     </form>
-    <ContactSearch :selected="grouping ? members.map((item) => item.id) : []" @pick="pick" @query="query = $event">
-      <template #action><MessageCircle v-if="!grouping" :size="19" class="muted" aria-hidden="true" /></template>
+    <ContactSearch
+      :selected="grouping ? members.map((item) => item.id) : []"
+      @pick="pick"
+      @query="query = $event"
+    >
+      <template #action
+        ><MessageCircle v-if="!grouping" :size="19" class="muted" aria-hidden="true"
+      /></template>
     </ContactSearch>
     <template v-if="matching.length && !grouping">
       <h2>{{ t('contacts.conversations') }}</h2>

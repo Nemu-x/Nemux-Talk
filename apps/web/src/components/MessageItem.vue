@@ -1,5 +1,13 @@
 <script setup lang="ts">
-import { Check, CheckCheck, Download, File as FileIcon, MessagesSquare, MoreVertical, SmilePlus } from '@lucide/vue'
+import {
+  Check,
+  CheckCheck,
+  Download,
+  File as FileIcon,
+  MessagesSquare,
+  MoreVertical,
+  SmilePlus,
+} from '@lucide/vue'
 import type { ChatMessage, RichObject } from '@nemux/shared'
 import { computed, ref } from 'vue'
 import { formatTime, t } from '../i18n'
@@ -37,7 +45,8 @@ const parent = computed(() => props.message.parent)
 const text = computed(() => (/^(\{file\d*\}\s*)+$/.test(props.message.message) ? '' : props.message.message))
 const brokenPreviews = ref(new Set<string>())
 const kind = (file: RichObject) => (file.mimetype ?? '').split('/')[0]
-const canPreview = (file: RichObject) => file['preview-available'] === 'yes' && !brokenPreviews.value.has(file.id)
+const canPreview = (file: RichObject) =>
+  file['preview-available'] === 'yes' && !brokenPreviews.value.has(file.id)
 function size(file: RichObject): string {
   const bytes = Number(file.size)
   if (!bytes) return ''
@@ -74,14 +83,25 @@ const markBroken = (id: string) => (brokenPreviews.value = new Set(brokenPreview
       <em v-if="message.deleted" class="muted">{{ t('chat.deleted') }}</em>
       <template v-else>
         <div v-for="file in files" :key="file.id" class="file">
-          <audio v-if="kind(file) === 'audio' && fileUrl(file)" controls preload="none" :src="fileUrl(file)!" />
+          <audio
+            v-if="kind(file) === 'audio' && fileUrl(file)"
+            controls
+            preload="none"
+            :src="fileUrl(file)!"
+          />
           <button
             v-else-if="(kind(file) === 'image' || kind(file) === 'video') && canPreview(file)"
             class="preview"
             :aria-label="file.name"
             @click="emit('media', file)"
           >
-            <img :src="filePreview(file)" :alt="file.name" loading="lazy" decoding="async" @error="markBroken(file.id)" />
+            <img
+              :src="filePreview(file)"
+              :alt="file.name"
+              loading="lazy"
+              decoding="async"
+              @error="markBroken(file.id)"
+            />
           </button>
           <div class="row">
             <FileIcon :size="20" aria-hidden="true" />
@@ -89,12 +109,23 @@ const markBroken = (id: string) => (brokenPreviews.value = new Set(brokenPreview
               <span class="ellipsis block">{{ file.name }}</span>
               <span class="small muted">{{ size(file) }}</span>
             </span>
-            <a v-if="fileUrl(file)" class="icon-btn" :href="fileUrl(file)!" :download="file.name" :aria-label="file.name">
+            <a
+              v-if="fileUrl(file)"
+              class="icon-btn"
+              :href="fileUrl(file)!"
+              :download="file.name"
+              :aria-label="file.name"
+            >
               <Download :size="18" />
             </a>
           </div>
         </div>
-        <RichText v-if="text" :text="text" :objects="message.messageParameters" :markdown="message.markdown" />
+        <RichText
+          v-if="text"
+          :text="text"
+          :objects="message.messageParameters"
+          :markdown="message.markdown"
+        />
       </template>
       <footer class="small muted">
         <span v-if="message.lastEditTimestamp">{{ t('chat.edited') }}</span>
@@ -104,7 +135,11 @@ const markBroken = (id: string) => (brokenPreviews.value = new Set(brokenPreview
           <CheckCheck v-if="read" :size="15" class="read" /><Check v-else :size="15" />
         </span>
       </footer>
-      <button v-if="message.isThread && !inThread && message.threadId" class="thread small" @click="emit('thread', message.threadId)">
+      <button
+        v-if="message.isThread && !inThread && message.threadId"
+        class="thread small"
+        @click="emit('thread', message.threadId)"
+      >
         <MessagesSquare :size="15" /> {{ t('chat.replies', { count: message.threadReplies ?? 0 }) }}
       </button>
       <div v-if="Object.keys(message.reactions).length" class="reactions">

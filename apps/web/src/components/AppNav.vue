@@ -29,7 +29,9 @@ const isCurrent = (name: string) => route.name === name || (name === 'chats' && 
     >
       <span class="symbol">
         <component :is="item.icon" :size="22" aria-hidden="true" />
-        <span v-if="item.name === 'chats' && rooms.unreadTotal" class="badge strong">{{ rooms.unreadTotal }}</span>
+        <span v-if="item.name === 'chats' && rooms.unreadTotal" class="badge strong">{{
+          rooms.unreadTotal
+        }}</span>
         <span v-if="item.name === 'calls' && rooms.calls.length" class="dot" />
       </span>
       <span class="label">{{ t(`nav.${item.name}`) }}</span>

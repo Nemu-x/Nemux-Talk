@@ -1,6 +1,12 @@
 import { Backoff, Emitter, type SignalingSettings, sleep } from '@nemux/shared'
 import { ApiError, type TalkApi } from '@nemux/talk-api'
-import { type PeerMessage, parseUser, type Signaling, type SignalingEvents, type SignalingUser } from './types'
+import {
+  type PeerMessage,
+  parseUser,
+  type Signaling,
+  type SignalingEvents,
+  type SignalingUser,
+} from './types'
 
 const FLUSH_MS = 150
 

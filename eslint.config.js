@@ -22,8 +22,13 @@ export default ts.config(
       'no-console': ['error', { allow: ['warn', 'error'] }],
     },
   },
+  // TypeScript checks undefined names itself, with knowledge of types and build constants.
+  { files: ['**/*.ts', '**/*.vue'], rules: { 'no-undef': 'off' } },
   { files: ['**/*.vue'], languageOptions: { parserOptions: { parser: ts.parser } } },
-  { files: ['apps/nextcloud-app/js/**'], languageOptions: { sourceType: 'script', globals: { OC: 'readonly' } } },
+  {
+    files: ['apps/nextcloud-app/js/**'],
+    languageOptions: { sourceType: 'script', globals: { OC: 'readonly' } },
+  },
   { files: ['scripts/**', 'tests/**'], rules: { 'no-console': 'off' } },
   prettier,
 )

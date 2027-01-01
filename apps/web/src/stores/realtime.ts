@@ -88,7 +88,9 @@ export const useRealtime = defineStore('realtime', () => {
       joined.value = ''
       typing.value = new Map()
       await signaling.value?.leaveRoom()
-      await services().api.leaveRoom(token).catch(() => undefined)
+      await services()
+        .api.leaveRoom(token)
+        .catch(() => undefined)
     })
   }
 
@@ -102,7 +104,7 @@ export const useRealtime = defineStore('realtime', () => {
   function sendTyping(active: boolean): void {
     const instance = signaling.value
     if (!instance || !joined.value) return
-    if (services().capabilities.config('chat', 'typing-privacy', 0) !== 0) return
+    if (services().capabilities.config<number>('chat', 'typing-privacy', 0) !== 0) return
     for (const user of instance.users) {
       if (user.sessionId === instance.sessionId || user.internal) continue
       instance.send({ type: active ? 'startedTyping' : 'stoppedTyping', to: user.sessionId })
@@ -118,7 +120,7 @@ export const useRealtime = defineStore('realtime', () => {
       }
     }, 3000)
     // With the High Performance Backend this delivers changes of the conversation list.
-    if (services().capabilities.config('signaling', 'mode', 'internal') === 'external') {
+    if (services().capabilities.config<string>('signaling', 'mode', 'internal') === 'external') {
       void connection().catch(() => undefined)
     }
   }

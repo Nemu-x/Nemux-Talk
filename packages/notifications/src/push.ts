@@ -47,7 +47,9 @@ export const isInstalled = (): boolean =>
  * worker, and without push, instead of taking over pages that are not its own.
  */
 export function isIsolatedScope(appBase: string, nextcloudRoot: string): boolean {
-  return /^\/.+\/$/.test(appBase) && appBase !== `${nextcloudRoot}/` && appBase !== `${nextcloudRoot}/index.php/`
+  return (
+    /^\/.+\/$/.test(appBase) && appBase !== `${nextcloudRoot}/` && appBase !== `${nextcloudRoot}/index.php/`
+  )
 }
 
 /** Feature detection first, then what the administrator allows. */
@@ -104,7 +106,10 @@ export class PushClient {
     }
   }
 
-  private async save(subscription: PushSubscription, preferences: Pick<PushPreferences, 'preview' | 'calls'>) {
+  private async save(
+    subscription: PushSubscription,
+    preferences: Pick<PushPreferences, 'preview' | 'calls'>,
+  ) {
     const { data } = await this.http.ocs<{ active: boolean; sent: boolean }>('POST', BASE, {
       body: {
         endpoint: subscription.endpoint,
@@ -134,12 +139,18 @@ export class PushClient {
     if (subscription) {
       // Should the server not hear of it, the push service answers "gone" from now on, and
       // the server deletes the subscription by itself.
-      await this.http.ocs('DELETE', BASE, { body: { endpoint: subscription.endpoint } }).catch(() => undefined)
+      await this.http
+        .ocs('DELETE', BASE, { body: { endpoint: subscription.endpoint } })
+        .catch(() => undefined)
       await subscription.unsubscribe()
     }
-    await saveDiagnostics({ registeredAt: null, activatedAt: null, testedAt: null, testId: null, lastError: null }).catch(
-      () => undefined,
-    )
+    await saveDiagnostics({
+      registeredAt: null,
+      activatedAt: null,
+      testedAt: null,
+      testId: null,
+      lastError: null,
+    }).catch(() => undefined)
   }
 }
 

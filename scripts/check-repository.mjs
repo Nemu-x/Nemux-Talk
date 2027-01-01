@@ -12,22 +12,29 @@ const rules = [
   { where: text, pattern: /-----BEGIN (?:[A-Z]+ )?PRIVATE KEY-----/, why: 'private key' },
   {
     where: text,
-    pattern: /\b(?:10\.\d{1,3}\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|172\.(?:1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3})\b/,
+    pattern:
+      /\b(?:10\.\d{1,3}\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|172\.(?:1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3})\b/,
     why: 'address of a private network; use example.com or 192.0.2.0/24',
   },
   {
     where: text,
-    pattern: /\b[\w.+-]+@(?!example\.(?:com|org)|users\.noreply\.github\.com|[\w.-]*\.example\b)[a-z0-9-]+\.[a-z]{2,}(?![\w./-]*[:@])\b/i,
+    pattern:
+      /\b[\w.+-]+@(?!example\.(?:com|org)|users\.noreply\.github\.com|[\w.-]*\.example\b)[a-z0-9-]+\.[a-z]{2,}(?![\w./-]*[:@])\b/i,
     why: 'e-mail address; use example.com',
   },
   { where: code, pattern: /getRegistrations\s*\(/, why: 'lists the service workers of other apps' },
   { where: code, pattern: /scope:\s*(['"`])\/\1/, why: 'service worker for the whole server' },
   { where: code, pattern: /MutationObserver/, why: 'observes a document it may not own' },
-  { where: code, pattern: /\.(?:inner|outer)HTML\s*=|insertAdjacentHTML|document\.write|v-html/, why: 'unsafe markup' },
+  {
+    where: code,
+    pattern: /\.(?:inner|outer)HTML\s*=|insertAdjacentHTML|document\.write|v-html/,
+    why: 'unsafe markup',
+  },
   { where: code, pattern: /\beval\s*\(|new Function\s*\(/, why: 'code from text' },
   {
     where: (file) => file.startsWith('apps/nextcloud-app/') && file.endsWith('.php'),
-    pattern: /REQUEST_URI|ob_start\(\s*[^)\s]|'(?:\/sw\.js|\/service-worker\.js|\/manifest\.json|[^']*manifest\.webmanifest)'/,
+    pattern:
+      /REQUEST_URI|ob_start\(\s*[^)\s]|'(?:\/sw\.js|\/service-worker\.js|\/manifest\.json|[^']*manifest\.webmanifest)'/,
     why: 'takes over requests or routes of other apps',
   },
 ]

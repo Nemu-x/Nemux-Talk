@@ -7,7 +7,10 @@ const SAMPLES = 4
 
 const mix = (a, b, t) => a.map((value, i) => value + (b[i] - value) * t)
 const segment = (x, y, [x1, y1], [x2, y2]) => {
-  const t = Math.max(0, Math.min(1, ((x - x1) * (x2 - x1) + (y - y1) * (y2 - y1)) / ((x2 - x1) ** 2 + (y2 - y1) ** 2)))
+  const t = Math.max(
+    0,
+    Math.min(1, ((x - x1) * (x2 - x1) + (y - y1) * (y2 - y1)) / ((x2 - x1) ** 2 + (y2 - y1) ** 2)),
+  )
   return Math.hypot(x - x1 - t * (x2 - x1), y - y1 - t * (y2 - y1))
 }
 const box = (x, y, half, radius) => {
@@ -61,7 +64,12 @@ function png(size, options) {
   header.writeUInt32BE(size, 4)
   header.set([8, 6, 0, 0, 0], 8)
   const signature = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
-  return Buffer.concat([signature, chunk('IHDR', header), chunk('IDAT', deflateSync(raw, { level: 9 })), chunk('IEND', Buffer.alloc(0))])
+  return Buffer.concat([
+    signature,
+    chunk('IHDR', header),
+    chunk('IDAT', deflateSync(raw, { level: 9 })),
+    chunk('IEND', Buffer.alloc(0)),
+  ])
 }
 
 mkdirSync(out, { recursive: true })

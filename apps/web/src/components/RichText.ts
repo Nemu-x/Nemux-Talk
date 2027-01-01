@@ -9,7 +9,11 @@ function renderObject(key: string, object: RichObject): VNodeChild {
   if (MENTIONS.has(object.type)) {
     const own = object.type === 'user' && object.id === services().user.id
     const isMention = key.startsWith('mention')
-    return h('span', { class: ['mention', { own: own && isMention }] }, `${isMention ? '@' : ''}${object.name}`)
+    return h(
+      'span',
+      { class: ['mention', { own: own && isMention }] },
+      `${isMention ? '@' : ''}${object.name}`,
+    )
   }
   const href = object.link ? safeUrl(object.link) : null
   return href

@@ -139,7 +139,12 @@ export class CallEngine extends Emitter<CallEvents> {
       if (options.audio) await this.capture('audio').catch((error) => this.reportMedia(error))
       if (options.video) await this.capture('video').catch((error) => this.reportMedia(error))
       this.flags = this.currentFlags()
-      await this.backend.joinCall(token, this.flags, options.silent ?? false, options.recordingConsent ?? false)
+      await this.backend.joinCall(
+        token,
+        this.flags,
+        options.silent ?? false,
+        options.recordingConsent ?? false,
+      )
       if (!this.active) return
       this.setStatus('waiting')
       this.reconcile(this.signaling.users)
@@ -203,7 +208,10 @@ export class CallEngine extends Emitter<CallEvents> {
     if (!screenShareSupported()) throw new MediaError('unsupported', 'screen')
     let stream: MediaStream
     try {
-      stream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { max: 15 } }, audio: false })
+      stream = await navigator.mediaDevices.getDisplayMedia({
+        video: { frameRate: { max: 15 } },
+        audio: false,
+      })
     } catch (error) {
       throw new MediaError(classifyMediaError(error), 'screen')
     }
@@ -342,7 +350,9 @@ export class CallEngine extends Emitter<CallEvents> {
     if (!this.active || this.status === 'joining') return
     const own = this.signaling.sessionId
     const present = new Map(
-      users.filter((user) => user.inCall && user.sessionId !== own && !user.internal).map((u) => [u.sessionId, u]),
+      users
+        .filter((user) => user.inCall && user.sessionId !== own && !user.internal)
+        .map((u) => [u.sessionId, u]),
     )
     for (const sessionId of [...this.participants.keys()]) {
       if (!present.has(sessionId)) this.removeParticipant(sessionId)
@@ -438,7 +448,13 @@ export class CallEngine extends Emitter<CallEvents> {
   private createPeer(
     sessionId: string,
     kind: PeerKind,
-    options: { publisher?: boolean; receiverOnly?: boolean; broadcaster?: string; sid?: string; id?: string } = {},
+    options: {
+      publisher?: boolean
+      receiverOnly?: boolean
+      broadcaster?: string
+      sid?: string
+      id?: string
+    } = {},
   ): Peer {
     const id = options.id ?? key(sessionId, kind)
     const peer = new Peer({
@@ -477,7 +493,8 @@ export class CallEngine extends Emitter<CallEvents> {
       this.clearRetry(id)
       if (peer.kind === 'video') this.broadcastState()
     }
-    if (peer.kind === 'video' && peer.id !== this.signaling.sessionId) this.patch(peer.id, { connection: state })
+    if (peer.kind === 'video' && peer.id !== this.signaling.sessionId)
+      this.patch(peer.id, { connection: state })
     if (state === 'disconnected') {
       this.later(DISCONNECT_GRACE_MS, () => {
         if (this.peers.get(id) === peer && peer.pc.connectionState === 'disconnected') this.recover(id, peer)
@@ -552,7 +569,9 @@ export class CallEngine extends Emitter<CallEvents> {
       }
       case 'raiseHand': {
         const payload = message.payload as { state?: boolean } | boolean | undefined
-        this.patch(from, { handRaised: typeof payload === 'object' ? payload.state === true : payload === true })
+        this.patch(from, {
+          handRaised: typeof payload === 'object' ? payload.state === true : payload === true,
+        })
         break
       }
       case 'unshareScreen':
@@ -561,7 +580,11 @@ export class CallEngine extends Emitter<CallEvents> {
         break
       case 'control': {
         const payload = message.payload as { action?: string; peerId?: string } | undefined
-        if (payload?.action === 'forceMute' && payload.peerId === this.signaling.sessionId && this.audioTrack?.enabled) {
+        if (
+          payload?.action === 'forceMute' &&
+          payload.peerId === this.signaling.sessionId &&
+          this.audioTrack?.enabled
+        ) {
           void this.setAudio(false)
           this.emit('forceMuted', undefined)
         }
@@ -732,9 +755,11 @@ export class CallEngine extends Emitter<CallEvents> {
     if (!this.active || this.status === 'joining') return
     const states = [...this.participants.values()].map((participant) => participant.connection)
     if (!states.length) this.setStatus('waiting')
-    else if (states.some((state) => state === 'connected' || state === 'no-media')) this.setStatus('connected')
+    else if (states.some((state) => state === 'connected' || state === 'no-media'))
+      this.setStatus('connected')
     else if ([...this.restarts.values()].some((count) => count > MAX_RESTARTS)) this.setStatus('failed')
-    else if (states.some((state) => state === 'failed' || state === 'disconnected')) this.setStatus('reconnecting')
+    else if (states.some((state) => state === 'failed' || state === 'disconnected'))
+      this.setStatus('reconnecting')
   }
 
   private setStatus(status: CallStatus): void {
@@ -751,7 +776,10 @@ export class CallEngine extends Emitter<CallEvents> {
   }
 
   private emitParticipants(): void {
-    this.emit('participants', [...this.participants.values()].map((participant) => ({ ...participant })))
+    this.emit(
+      'participants',
+      [...this.participants.values()].map((participant) => ({ ...participant })),
+    )
   }
 
   private emitLocal(): void {
@@ -759,6 +787,9 @@ export class CallEngine extends Emitter<CallEvents> {
   }
 }
 
-export function iceServers(settings: { stunservers?: IceServer[]; turnservers?: IceServer[] }): RTCIceServer[] {
+export function iceServers(settings: {
+  stunservers?: IceServer[]
+  turnservers?: IceServer[]
+}): RTCIceServer[] {
   return [...(settings.stunservers ?? []), ...(settings.turnservers ?? [])].filter((s) => s.urls?.length)
 }

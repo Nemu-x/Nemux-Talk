@@ -142,7 +142,13 @@ export class TalkApi {
 
   async history(
     token: string,
-    options: { before?: number; limit?: number; includeLast?: boolean; threadId?: number; lastCommonRead?: number },
+    options: {
+      before?: number
+      limit?: number
+      includeLast?: boolean
+      threadId?: number
+      lastCommonRead?: number
+    },
   ): Promise<ChatPage> {
     const { status, data, headers } = await this.http.ocs('GET', V1 + path`/chat/${token}`, {
       query: {
@@ -161,7 +167,13 @@ export class TalkApi {
   /** Long poll: resolves with an empty page when the server had nothing new. */
   async poll(
     token: string,
-    options: { after: number; lastCommonRead: number; timeout?: number; threadId?: number; signal: AbortSignal },
+    options: {
+      after: number
+      lastCommonRead: number
+      timeout?: number
+      threadId?: number
+      signal: AbortSignal
+    },
   ): Promise<ChatPage> {
     const timeout = options.timeout ?? 30
     const { status, data, headers } = await this.http.ocs('GET', V1 + path`/chat/${token}`, {
@@ -195,7 +207,9 @@ export class TalkApi {
   }
 
   async edit(token: string, id: number, message: string): Promise<ChatMessage | null> {
-    return parseMessage((await this.http.ocs('PUT', V1 + path`/chat/${token}/${id}`, { body: { message } })).data)
+    return parseMessage(
+      (await this.http.ocs('PUT', V1 + path`/chat/${token}/${id}`, { body: { message } })).data,
+    )
   }
 
   async remove(token: string, id: number): Promise<ChatMessage | null> {
@@ -217,7 +231,11 @@ export class TalkApi {
   }
 
   async setPinned(token: string, id: number, on: boolean): Promise<void> {
-    await this.http.ocs(on ? 'POST' : 'DELETE', V1 + path`/chat/${token}/${id}/pin`, on ? { body: { pinUntil: 0 } } : {})
+    await this.http.ocs(
+      on ? 'POST' : 'DELETE',
+      V1 + path`/chat/${token}/${id}/pin`,
+      on ? { body: { pinUntil: 0 } } : {},
+    )
   }
 
   async threads(token: string): Promise<ThreadInfo[]> {
@@ -233,7 +251,10 @@ export class TalkApi {
   }
 
   /** Full text search of one conversation through the unified search provider of Talk. */
-  async searchMessages(token: string, term: string): Promise<{ id: number; title: string; subline: string }[]> {
+  async searchMessages(
+    token: string,
+    term: string,
+  ): Promise<{ id: number; title: string; subline: string }[]> {
     const { data } = await this.http.ocs<{ entries?: unknown }>(
       'GET',
       '/search/providers/talk-message-current/search',
@@ -272,16 +293,22 @@ export class TalkApi {
   }
 
   async pullSignaling(token: string, signal: AbortSignal): Promise<{ type: string; data: unknown }[]> {
-    const { data } = await this.http.ocs<{ type: string; data: unknown }[]>('GET', V3 + path`/signaling/${token}`, {
-      signal,
-      timeoutMs: 60_000,
-      retries: 0,
-    })
+    const { data } = await this.http.ocs<{ type: string; data: unknown }[]>(
+      'GET',
+      V3 + path`/signaling/${token}`,
+      {
+        signal,
+        timeoutMs: 60_000,
+        retries: 0,
+      },
+    )
     return Array.isArray(data) ? data : []
   }
 
   async pushSignaling(token: string, messages: unknown[]): Promise<void> {
-    await this.http.ocs('POST', V3 + path`/signaling/${token}`, { body: { messages: JSON.stringify(messages) } })
+    await this.http.ocs('POST', V3 + path`/signaling/${token}`, {
+      body: { messages: JSON.stringify(messages) },
+    })
   }
 
   async joinCall(token: string, flags: number, silent = false, recordingConsent = false): Promise<void> {

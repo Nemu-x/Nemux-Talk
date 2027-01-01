@@ -15,12 +15,25 @@ const source = computed(() => {
   return props.userId ? userAvatar(props.userId, props.size) : null
 })
 watch(source, () => (failed.value = false))
-const initial = computed(() => (props.room?.displayName ?? props.name).trim().charAt(0).toLocaleUpperCase() || '?')
+const initial = computed(
+  () => (props.room?.displayName ?? props.name).trim().charAt(0).toLocaleUpperCase() || '?',
+)
 </script>
 
 <template>
-  <span class="avatar" :style="{ width: `${size}px`, height: `${size}px`, fontSize: `${size * 0.42}px` }" aria-hidden="true">
-    <img v-if="source && !failed" :src="source" alt="" loading="lazy" decoding="async" @error="failed = true" />
+  <span
+    class="avatar"
+    :style="{ width: `${size}px`, height: `${size}px`, fontSize: `${size * 0.42}px` }"
+    aria-hidden="true"
+  >
+    <img
+      v-if="source && !failed"
+      :src="source"
+      alt=""
+      loading="lazy"
+      decoding="async"
+      @error="failed = true"
+    />
     <span v-else>{{ initial }}</span>
     <i v-if="status && status !== 'offline' && status !== 'invisible'" :class="status" />
   </span>

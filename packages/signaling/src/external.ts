@@ -1,6 +1,12 @@
 import { Backoff, Emitter, type SignalingSettings } from '@nemux/shared'
 import type { TalkApi } from '@nemux/talk-api'
-import { type PeerMessage, parseUser, type Signaling, type SignalingEvents, type SignalingUser } from './types'
+import {
+  type PeerMessage,
+  parseUser,
+  type Signaling,
+  type SignalingEvents,
+  type SignalingUser,
+} from './types'
 
 interface ServerMessage {
   id?: string
@@ -171,7 +177,10 @@ export class ExternalSignaling extends Emitter<SignalingEvents> implements Signa
       return
     }
     const version = this.features.has('hello-v2') && this.settings.helloAuthParams['2.0'] ? '2.0' : '1.0'
-    const url = new URL(`${this.api.http.root}/ocs/v2.php/apps/spreed/api/v3/signaling/backend`, location.origin)
+    const url = new URL(
+      `${this.api.http.root}/ocs/v2.php/apps/spreed/api/v3/signaling/backend`,
+      location.origin,
+    )
     this.transmit(
       {
         type: 'hello',

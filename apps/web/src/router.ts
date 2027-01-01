@@ -9,7 +9,13 @@ export const router = createRouter({
       path: '/app/chats',
       name: 'chats',
       component: () => import('./views/ChatsView.vue'),
-      children: [{ path: '/app/chat/:token([a-z0-9]{4,30})', name: 'chat', component: () => import('./views/ChatView.vue') }],
+      children: [
+        {
+          path: '/app/chat/:token([a-z0-9]{4,30})',
+          name: 'chat',
+          component: () => import('./views/ChatView.vue'),
+        },
+      ],
     },
     { path: '/app/calls', name: 'calls', component: () => import('./views/CallsView.vue') },
     { path: '/app/contacts', name: 'contacts', component: () => import('./views/ContactsView.vue') },

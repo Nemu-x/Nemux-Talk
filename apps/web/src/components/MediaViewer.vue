@@ -14,11 +14,22 @@ onMounted(() => closeButton.value?.focus())
 </script>
 
 <template>
-  <div class="overlay viewer" role="dialog" aria-modal="true" :aria-label="file.name" @click.self="emit('close')" @keydown.esc="emit('close')">
+  <div
+    class="overlay viewer"
+    role="dialog"
+    aria-modal="true"
+    :aria-label="file.name"
+    @click.self="emit('close')"
+    @keydown.esc="emit('close')"
+  >
     <div class="bar">
       <span class="grow ellipsis">{{ file.name }}</span>
-      <a v-if="url" class="icon-btn" :href="url" :download="file.name" :aria-label="file.name"><Download :size="20" /></a>
-      <button ref="closeButton" class="icon-btn" :aria-label="t('common.close')" @click="emit('close')"><X :size="22" /></button>
+      <a v-if="url" class="icon-btn" :href="url" :download="file.name" :aria-label="file.name"
+        ><Download :size="20"
+      /></a>
+      <button ref="closeButton" class="icon-btn" :aria-label="t('common.close')" @click="emit('close')">
+        <X :size="22" />
+      </button>
     </div>
     <video v-if="video && url" :src="url" controls playsinline />
     <!-- The server-side preview is used, so an untrusted original is never rendered as a document. -->

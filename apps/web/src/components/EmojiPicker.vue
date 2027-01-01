@@ -8,7 +8,13 @@ const emojis =
 
 <template>
   <div class="picker" role="listbox">
-    <button v-for="emoji in emojis" :key="emoji" role="option" :aria-label="emoji" @click="emit('pick', emoji)">
+    <button
+      v-for="emoji in emojis"
+      :key="emoji"
+      role="option"
+      :aria-label="emoji"
+      @click="emit('pick', emoji)"
+    >
       {{ emoji }}
     </button>
   </div>

@@ -17,7 +17,9 @@ async function open(path: string) {
   error.value = null
   try {
     const list = await services().files.list(path)
-    entries.value = list.sort((a, b) => Number(b.directory) - Number(a.directory) || a.name.localeCompare(b.name))
+    entries.value = list.sort(
+      (a, b) => Number(b.directory) - Number(a.directory) || a.name.localeCompare(b.name),
+    )
     folder.value = path
   } catch (reason) {
     error.value = reason
@@ -34,7 +36,9 @@ onMounted(() => open(''))
       <h2 class="ellipsis">{{ folder || t('upload.pick') }}</h2>
       <p v-if="error" role="alert">{{ errorText(error) }}</p>
       <p v-else-if="loading" class="muted">{{ t('common.loading') }}</p>
-      <button v-if="folder" class="btn" @click="open(folder.split('/').slice(0, -1).join('/'))">{{ t('common.back') }}</button>
+      <button v-if="folder" class="btn" @click="open(folder.split('/').slice(0, -1).join('/'))">
+        {{ t('common.back') }}
+      </button>
       <ul class="list">
         <li v-for="entry in entries" :key="entry.path">
           <button class="item" @click="entry.directory ? open(entry.path) : emit('pick', `/${entry.path}`)">

@@ -1,4 +1,10 @@
-import { CallEngine, type CallParticipant, type CallStatus, type LocalMedia, type MediaError } from '@nemux/call-engine'
+import {
+  CallEngine,
+  type CallParticipant,
+  type CallStatus,
+  type LocalMedia,
+  type MediaError,
+} from '@nemux/call-engine'
 import { CallFlag, type Room } from '@nemux/shared'
 import { defineStore } from 'pinia'
 import { computed, markRaw, ref, shallowRef, watch } from 'vue'
@@ -146,7 +152,8 @@ export const useCall = defineStore('call', () => {
     watch(
       () => useRooms().calls,
       (calls) => {
-        if (incoming.value && !calls.some((item) => item.token === incoming.value?.token)) incoming.value = null
+        if (incoming.value && !calls.some((item) => item.token === incoming.value?.token))
+          incoming.value = null
         if (active.value || incoming.value) return
         incoming.value =
           calls.find(

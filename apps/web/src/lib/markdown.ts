@@ -23,7 +23,11 @@ export function safeUrl(value: string): string | null {
 export type ObjectRenderer = (key: string, object: RichObject) => VNodeChild
 
 /** Replaces {placeholders} with rich objects; unknown ones stay as the text they are. */
-export function renderText(text: string, objects: Record<string, RichObject>, render: ObjectRenderer): VNodeChild[] {
+export function renderText(
+  text: string,
+  objects: Record<string, RichObject>,
+  render: ObjectRenderer,
+): VNodeChild[] {
   return text.split(/(\{[\w-]+\})/).map((part) => {
     const key = part.startsWith('{') ? part.slice(1, -1) : ''
     return key && Object.hasOwn(objects, key) ? render(key, objects[key]!) : part
@@ -58,7 +62,7 @@ export function renderMarkdown(
         const frame = stack.pop()
         if (frame) add(frame.close(frame.children))
       } else if (token.type === 'inline') {
-        build(token.children ?? []).forEach(add)
+        build(token.children ?? []).forEach((node) => add(node))
       } else if (token.type === 'text') {
         renderText(token.content, objects, render).forEach(add)
       } else if (token.type === 'softbreak' || token.type === 'hardbreak') {
@@ -79,7 +83,10 @@ export function renderMarkdown(
 }
 
 /** One line of plain text for previews and quotes. */
-export function plainText(message: { message: string; messageParameters: Record<string, RichObject> }): string {
+export function plainText(message: {
+  message: string
+  messageParameters: Record<string, RichObject>
+}): string {
   return message.message
     .replace(/\{([\w-]+)\}/g, (match, key: string) => message.messageParameters[key]?.name ?? match)
     .replace(/\s+/g, ' ')

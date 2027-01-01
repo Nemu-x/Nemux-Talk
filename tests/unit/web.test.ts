@@ -9,7 +9,13 @@ import { readableOn, readSettings } from '../../apps/web/src/stores/settings'
 
 const html = (source: string, objects: Record<string, RichObject> = {}) =>
   mount(
-    defineComponent(() => () => h('div', renderMarkdown(source, objects, (_, object) => h('mark', object.name)))),
+    defineComponent(
+      () => () =>
+        h(
+          'div',
+          renderMarkdown(source, objects, (_, object) => h('mark', object.name)),
+        ),
+    ),
   ).html({ raw: true })
 
 describe('messages', () => {
@@ -32,7 +38,9 @@ describe('messages', () => {
     expect(result).toContain('<strong>Hi</strong>')
     expect(result).toContain('<mark>&lt;b&gt;Alice&lt;/b&gt;</mark>')
     expect(result).toContain('{other}')
-    expect(plainText({ message: 'Hi\n{mention}', messageParameters: { mention: alice } })).toBe('Hi <b>Alice</b>')
+    expect(plainText({ message: 'Hi\n{mention}', messageParameters: { mention: alice } })).toBe(
+      'Hi <b>Alice</b>',
+    )
   })
 })
 
@@ -62,7 +70,9 @@ it('picks readable text on the accent colour', () => {
 })
 
 it('finds its base path', () => {
-  expect(detectBase('/cloud/index.php/apps/nemux_talk/app/chat/abcd')).toBe('/cloud/index.php/apps/nemux_talk/')
+  expect(detectBase('/cloud/index.php/apps/nemux_talk/app/chat/abcd')).toBe(
+    '/cloud/index.php/apps/nemux_talk/',
+  )
   expect(detectBase('/talk/')).toBe('/talk/')
 })
 

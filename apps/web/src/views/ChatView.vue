@@ -1,6 +1,13 @@
 <script setup lang="ts">
 import { ArrowDown, ArrowLeft, Info, MessagesSquare, Phone, Pin, Search, Video, X } from '@lucide/vue'
-import { type ChatMessage, MODERATOR_TYPES, Permission, type RichObject, RoomType, type ThreadInfo } from '@nemux/shared'
+import {
+  type ChatMessage,
+  MODERATOR_TYPES,
+  Permission,
+  type RichObject,
+  RoomType,
+  type ThreadInfo,
+} from '@nemux/shared'
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AvatarImage from '../components/AvatarImage.vue'
@@ -34,7 +41,11 @@ const composer = useTemplateRef<InstanceType<typeof ChatComposer>>('composer')
 const atBottom = ref(true)
 const replyTo = shallowRef<ChatMessage | null>(null)
 const editing = shallowRef<ChatMessage | null>(null)
-const menu = shallowRef<{ message: ChatMessage; kind: 'menu' | 'emoji'; style: Record<string, string> } | null>(null)
+const menu = shallowRef<{
+  message: ChatMessage
+  kind: 'menu' | 'emoji'
+  style: Record<string, string>
+} | null>(null)
 const forwarding = shallowRef<ChatMessage | null>(null)
 const media = shallowRef<RichObject | null>(null)
 const showInfo = ref(false)
@@ -77,7 +88,8 @@ const rows = computed(() =>
   chat.messages.map((message, index, all) => {
     const previous = all[index - 1]
     const day = !previous || dayKey(previous.timestamp) !== dayKey(message.timestamp)
-    const unread = chat.unreadFrom > 0 && message.id > chat.unreadFrom && (previous?.id ?? 0) <= chat.unreadFrom
+    const unread =
+      chat.unreadFrom > 0 && message.id > chat.unreadFrom && (previous?.id ?? 0) <= chat.unreadFrom
     return {
       message,
       day,
@@ -117,7 +129,11 @@ async function loadPinned() {
   const id = room.value?.lastPinnedId
   if (!id || !capabilities.has('pinned-messages')) return
   const known = chat.messages.find((message) => message.id === id)
-  const context = known ? [] : await services().api.context(chat.token, id, 1).catch(() => [])
+  const context = known
+    ? []
+    : await services()
+        .api.context(chat.token, id, 1)
+        .catch(() => [])
   pinned.value = known ?? context.find((message) => message.id === id) ?? null
 }
 
@@ -191,7 +207,11 @@ const actions = computed(() => {
   const list: [string, boolean, () => unknown][] = [
     ['action.reply', writable && message.isReplyable, () => (replyTo.value = message)],
     ['action.react', canReact.value, () => (menu.value = { ...menu.value!, kind: 'emoji' })],
-    ['action.openThread', Boolean(message.isThread && message.threadId && !chat.threadId), () => openThread(message.threadId!)],
+    [
+      'action.openThread',
+      Boolean(message.isThread && message.threadId && !chat.threadId),
+      () => openThread(message.threadId!),
+    ],
     ['action.copy', message.message !== '', () => navigator.clipboard.writeText(plainText(message))],
     ['action.forward', message.messageType === 'comment', () => (forwarding.value = message)],
     [
@@ -201,10 +221,18 @@ const actions = computed(() => {
     ],
     [
       'action.edit',
-      capabilities.has('edit-messages') && writable && canChange && recent && message.messageType === 'comment',
+      capabilities.has('edit-messages') &&
+        writable &&
+        canChange &&
+        recent &&
+        message.messageType === 'comment',
       () => (editing.value = message),
     ],
-    ['action.delete', capabilities.has('delete-messages') && writable && canChange, () => chat.remove(message)],
+    [
+      'action.delete',
+      capabilities.has('delete-messages') && writable && canChange,
+      () => chat.remove(message),
+    ],
   ]
   return list.filter(([, allowed]) => allowed)
 })
@@ -235,10 +263,11 @@ async function search() {
   if (term.value.trim().length < 2) return
   await run(async () => (found.value = await services().api.searchMessages(chat.token, term.value.trim())))
 }
-const openThread = (id: number) => router.push({ name: 'chat', params: { token: chat.token }, query: { thread: id } })
+const openThread = (id: number) =>
+  router.push({ name: 'chat', params: { token: chat.token }, query: { thread: id } })
 const showThreads = () => run(async () => (threads.value = await services().api.threads(chat.token)))
 function startCall(video: boolean) {
-  const required = capabilities.config('call', 'recording-consent', 0)
+  const required = capabilities.config<number>('call', 'recording-consent', 0)
   if (required === 1 || (required === 2 && room.value?.recordingConsent === 1)) consent.value = { video }
   else void call.join(chat.token, { video })
 }
@@ -253,53 +282,120 @@ function onDrop(event: DragEvent) {
 </script>
 
 <template>
-  <div class="chat" @dragover.prevent="dragging = true" @dragleave.self="dragging = false" @drop.prevent="onDrop">
+  <div
+    class="chat"
+    @dragover.prevent="dragging = true"
+    @dragleave.self="dragging = false"
+    @drop.prevent="onDrop"
+  >
     <div class="main">
       <header>
-        <button class="icon-btn back" :aria-label="t('common.back')" @click="router.push({ name: 'chats' })"><ArrowLeft :size="22" /></button>
+        <button class="icon-btn back" :aria-label="t('common.back')" @click="router.push({ name: 'chats' })">
+          <ArrowLeft :size="22" />
+        </button>
         <button v-if="room" class="title" @click="showInfo = !showInfo">
           <AvatarImage :room="room" :size="38" :status="room.status" />
           <span class="grow">
             <strong class="ellipsis block" data-testid="chat-title">{{ room.displayName }}</strong>
-            <span class="small muted ellipsis block">{{ typingText || (chat.threadId ? t('chat.thread') : room.statusMessage || room.description) }}</span>
+            <span class="small muted ellipsis block">{{
+              typingText || (chat.threadId ? t('chat.thread') : room.statusMessage || room.description)
+            }}</span>
           </span>
         </button>
         <template v-if="room">
-          <button v-if="chat.threadId" class="btn" @click="router.push({ name: 'chat', params: { token: room.token } })">{{ t('chat.allMessages') }}</button>
+          <button
+            v-if="chat.threadId"
+            class="btn"
+            @click="router.push({ name: 'chat', params: { token: room.token } })"
+          >
+            {{ t('chat.allMessages') }}
+          </button>
           <template v-if="canCall">
-            <button class="icon-btn" :class="{ live: room.hasCall }" :aria-label="t(room.hasCall ? 'call.join' : 'call.audio')" data-testid="call-audio" @click="startCall(false)"><Phone :size="20" /></button>
-            <button class="icon-btn" :aria-label="t('call.video')" data-testid="call-video" @click="startCall(true)"><Video :size="21" /></button>
+            <button
+              class="icon-btn"
+              :class="{ live: room.hasCall }"
+              :aria-label="t(room.hasCall ? 'call.join' : 'call.audio')"
+              data-testid="call-audio"
+              @click="startCall(false)"
+            >
+              <Phone :size="20" />
+            </button>
+            <button
+              class="icon-btn"
+              :aria-label="t('call.video')"
+              data-testid="call-video"
+              @click="startCall(true)"
+            >
+              <Video :size="21" />
+            </button>
           </template>
-          <button v-if="capabilities.has('threads') && !chat.threadId" class="icon-btn wide" :aria-label="t('chat.threads')" @click="showThreads"><MessagesSquare :size="20" /></button>
-          <button class="icon-btn" :aria-label="t('chat.searchIn')" :aria-pressed="searching" @click="searching = !searching"><Search :size="20" /></button>
-          <button class="icon-btn wide" :aria-label="t('info.title')" :aria-pressed="showInfo" @click="showInfo = !showInfo"><Info :size="20" /></button>
+          <button
+            v-if="capabilities.has('threads') && !chat.threadId"
+            class="icon-btn wide"
+            :aria-label="t('chat.threads')"
+            @click="showThreads"
+          >
+            <MessagesSquare :size="20" />
+          </button>
+          <button
+            class="icon-btn"
+            :aria-label="t('chat.searchIn')"
+            :aria-pressed="searching"
+            @click="searching = !searching"
+          >
+            <Search :size="20" />
+          </button>
+          <button
+            class="icon-btn wide"
+            :aria-label="t('info.title')"
+            :aria-pressed="showInfo"
+            @click="showInfo = !showInfo"
+          >
+            <Info :size="20" />
+          </button>
         </template>
       </header>
 
       <form v-if="searching" class="search" @submit.prevent="search">
-        <input v-model="term" class="field" type="search" :placeholder="t('chat.searchIn')" :aria-label="t('chat.searchIn')" />
+        <input
+          v-model="term"
+          class="field"
+          type="search"
+          :placeholder="t('chat.searchIn')"
+          :aria-label="t('chat.searchIn')"
+        />
         <ul v-if="found" class="list results">
           <li v-if="!found.length" class="muted">{{ t('chat.noResults') }}</li>
           <li v-for="item in found" :key="item.id">
-            <button type="button" class="item" @click="jump(item.id)"><span class="grow"><strong class="ellipsis block">{{ item.title }}</strong><span class="ellipsis block muted">{{ item.subline }}</span></span></button>
+            <button type="button" class="item" @click="jump(item.id)">
+              <span class="grow"
+                ><strong class="ellipsis block">{{ item.title }}</strong
+                ><span class="ellipsis block muted">{{ item.subline }}</span></span
+              >
+            </button>
           </li>
         </ul>
       </form>
       <button v-if="pinned" class="pinned small" @click="jump(pinned.id)">
-        <Pin :size="15" /> <strong>{{ t('chat.pinned') }}:</strong> <span class="ellipsis grow">{{ plainText(pinned) }}</span>
+        <Pin :size="15" /> <strong>{{ t('chat.pinned') }}:</strong>
+        <span class="ellipsis grow">{{ plainText(pinned) }}</span>
       </button>
       <p v-if="chat.offline" class="offline small" role="status">{{ t('error.network') }}</p>
 
       <div ref="scroller" class="scroller" tabindex="-1" @scroll.passive="onScroll">
         <p v-if="chat.error" class="hint" role="alert">
           {{ errorText(chat.error) }}
-          <button class="btn" @click="chat.open(String(route.params.token), chat.threadId)">{{ t('common.retry') }}</button>
+          <button class="btn" @click="chat.open(String(route.params.token), chat.threadId)">
+            {{ t('common.retry') }}
+          </button>
         </p>
         <p v-else-if="chat.loading || chat.loadingOlder" class="hint muted">{{ t('common.loading') }}</p>
         <button v-else-if="chat.hasOlder" class="btn older" @click="older">{{ t('chat.loadOlder') }}</button>
 
         <div v-for="row in rows" :id="`message-${row.message.id}`" :key="row.message.id" class="entry">
-          <p v-if="row.day" class="day small"><span>{{ formatDay(row.message.timestamp) }}</span></p>
+          <p v-if="row.day" class="day small">
+            <span>{{ formatDay(row.message.timestamp) }}</span>
+          </p>
           <p v-if="row.unread" class="unread small">{{ t('chat.newMessages') }}</p>
           <MessageItem
             :message="row.message"
@@ -322,7 +418,15 @@ function onDrop(event: DragEvent) {
           <div class="text">{{ item.text }}</div>
           <div class="small muted">
             {{ formatTime(item.timestamp) }} ·
-            {{ t(item.state === 'sending' ? 'chat.sending' : item.state === 'failed' ? 'chat.failed' : 'chat.unconfirmed') }}
+            {{
+              t(
+                item.state === 'sending'
+                  ? 'chat.sending'
+                  : item.state === 'failed'
+                    ? 'chat.failed'
+                    : 'chat.unconfirmed',
+              )
+            }}
             <template v-if="item.state !== 'sending'">
               <button class="link" @click="chat.deliver(item)">{{ t('common.retry') }}</button>
               <button class="link" @click="chat.discard(item.referenceId)">{{ t('common.delete') }}</button>
@@ -332,15 +436,30 @@ function onDrop(event: DragEvent) {
         <div v-for="item in chat.uploads" :key="item.id" class="pending">
           <span class="row">
             <span class="grow ellipsis">{{ t('upload.progress', { name: item.name }) }}</span>
-            <button class="icon-btn" :aria-label="t('common.cancel')" @click="item.abort.abort()"><X :size="16" /></button>
+            <button class="icon-btn" :aria-label="t('common.cancel')" @click="item.abort.abort()">
+              <X :size="16" />
+            </button>
           </span>
           <progress :value="item.progress" max="1" />
         </div>
       </div>
-      <button v-if="!atBottom || !chat.atLatest" class="icon-btn latest" :aria-label="t('chat.toBottom')" @click="toLatest"><ArrowDown :size="20" /></button>
+      <button
+        v-if="!atBottom || !chat.atLatest"
+        class="icon-btn latest"
+        :aria-label="t('chat.toBottom')"
+        @click="toLatest"
+      >
+        <ArrowDown :size="20" />
+      </button>
 
       <p v-if="blocked" class="blocked muted">{{ blocked }}</p>
-      <ChatComposer v-else-if="room" ref="composer" :reply-to="replyTo" :editing="editing" @done="(replyTo = null), (editing = null)" />
+      <ChatComposer
+        v-else-if="room"
+        ref="composer"
+        :reply-to="replyTo"
+        :editing="editing"
+        @done="((replyTo = null), (editing = null))"
+      />
       <div v-if="dragging" class="drop">{{ t('chat.dropFiles') }}</div>
     </div>
 
@@ -350,7 +469,9 @@ function onDrop(event: DragEvent) {
       <div class="menu" :style="menu.style" @click.stop>
         <EmojiPicker v-if="menu.kind === 'emoji'" @pick="react(menu.message, $event)" />
         <template v-else>
-          <button v-for="[label, , action] in actions" :key="label" @click="run(action)">{{ t(label) }}</button>
+          <button v-for="[label, , action] in actions" :key="label" @click="run(action)">
+            {{ t(label) }}
+          </button>
         </template>
       </div>
     </div>
@@ -358,7 +479,12 @@ function onDrop(event: DragEvent) {
       <div class="dialog" role="dialog" aria-modal="true" :aria-label="t('chat.threads')">
         <h2>{{ t('chat.threads') }}</h2>
         <p v-if="!threads.length" class="muted">{{ t('chat.noResults') }}</p>
-        <button v-for="item in threads" :key="item.thread.id" class="item" @click="openThread(item.thread.id)">
+        <button
+          v-for="item in threads"
+          :key="item.thread.id"
+          class="item"
+          @click="openThread(item.thread.id)"
+        >
           <span class="grow ellipsis">{{ item.thread.title }}</span>
           <span class="small muted">{{ t('chat.replies', { count: item.thread.numReplies }) }}</span>
         </button>
@@ -371,7 +497,12 @@ function onDrop(event: DragEvent) {
         <button class="btn" @click="consent = null">{{ t('common.cancel') }}</button>
       </div>
     </div>
-    <RoomPicker v-if="forwarding" :title="t('action.forwardTo')" @pick="forwardTo" @close="forwarding = null" />
+    <RoomPicker
+      v-if="forwarding"
+      :title="t('action.forwardTo')"
+      @pick="forwardTo"
+      @close="forwarding = null"
+    />
     <MediaViewer v-if="media" :file="media" @close="media = null" />
   </div>
 </template>

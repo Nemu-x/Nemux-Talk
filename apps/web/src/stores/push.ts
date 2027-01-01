@@ -87,7 +87,8 @@ export const usePush = defineStore('push', () => {
     if (data?.type === 'is-reading') {
       const route = router.currentRoute.value
       // The app rings by itself while it is in front.
-      const reading = document.hasFocus() && (data.call || (route.name === 'chat' && route.params.token === data.room))
+      const reading =
+        document.hasFocus() && (data.call || (route.name === 'chat' && route.params.token === data.room))
       event.ports[0]?.postMessage(reading)
     }
     if (data?.type === 'navigate' && data.path?.startsWith('/app/')) void router.push(data.path)
@@ -137,7 +138,9 @@ export const usePush = defineStore('push', () => {
 
   async function start(): Promise<void> {
     const { config } = services()
-    await savePreferences({ nextcloudRoot: config.nextcloudRoot, appName: config.branding.name }).catch(() => undefined)
+    await savePreferences({ nextcloudRoot: config.nextcloudRoot, appName: config.branding.name }).catch(
+      () => undefined,
+    )
     await registerWorker().catch(() => undefined)
     const owner = localStorage.getItem(ENABLED)
     enabled.value = owner === services().user.id
@@ -205,7 +208,10 @@ export const usePush = defineStore('push', () => {
       for (const end = Date.now() + TEST_TIMEOUT; !received && Date.now() < end; await wait(300)) {
         received = (await loadDiagnostics()).testId === id
       }
-      useUi().toast(t(received ? 'settings.push.test.ok' : 'settings.push.test.lost'), received ? 'info' : 'error')
+      useUi().toast(
+        t(received ? 'settings.push.test.ok' : 'settings.push.test.lost'),
+        received ? 'info' : 'error',
+      )
     })
     return received
   }
@@ -233,7 +239,8 @@ export const usePush = defineStore('push', () => {
     await disable()
     for (const name of await caches.keys()) if (name.startsWith('nemux-talk-')) await caches.delete(name)
     await clearStorage()
-    for (const name of Object.keys(localStorage)) if (name.startsWith('nemux-talk:')) localStorage.removeItem(name)
+    for (const name of Object.keys(localStorage))
+      if (name.startsWith('nemux-talk:')) localStorage.removeItem(name)
   }
 
   return {

@@ -76,7 +76,12 @@ describe('parseConfig', () => {
       {
         appBase: '//evil.example/',
         nextcloudRoot: 'https://evil.example',
-        branding: { primaryColor: 'red;background:url(x)', supportUrl: 'javascript:alert(1)', name: '  ', script: 'x' },
+        branding: {
+          primaryColor: 'red;background:url(x)',
+          supportUrl: 'javascript:alert(1)',
+          name: '  ',
+          script: 'x',
+        },
       },
       '/talk/',
     )
@@ -87,6 +92,8 @@ describe('parseConfig', () => {
 
   it('makes addresses for servers in a sub path', () => {
     const session = new Session(parseConfig({ nextcloudRoot: '/cloud/', frontController: false }, '/talk/'))
-    expect(session.loginUrl('/talk/app/chats')).toBe('/cloud/index.php/login?redirect_url=%2Ftalk%2Fapp%2Fchats')
+    expect(session.loginUrl('/talk/app/chats')).toBe(
+      '/cloud/index.php/login?redirect_url=%2Ftalk%2Fapp%2Fchats',
+    )
   })
 })

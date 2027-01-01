@@ -86,8 +86,19 @@ function openChat() {
 </script>
 
 <template>
-  <section class="call" :class="{ minimized: call.minimized }" :aria-label="t('call.audio')" data-testid="call">
-    <audio v-for="person in call.participants" :key="person.sessionId" :ref="(el) => bindAudio(el, person)" autoplay :muted="person.locallyMuted" />
+  <section
+    class="call"
+    :class="{ minimized: call.minimized }"
+    :aria-label="t('call.audio')"
+    data-testid="call"
+  >
+    <audio
+      v-for="person in call.participants"
+      :key="person.sessionId"
+      :ref="(el) => bindAudio(el, person)"
+      autoplay
+      :muted="person.locallyMuted"
+    />
 
     <button v-if="call.minimized" class="bar" @click="call.minimized = false">
       <span class="ellipsis grow">{{ call.room?.displayName }}</span><span>{{ statusText }}</span>
@@ -97,15 +108,30 @@ function openChat() {
         <AvatarImage v-if="call.room" :room="call.room" :size="40" />
         <div class="grow">
           <h2 class="ellipsis">{{ call.room?.displayName }}</h2>
-          <p class="small" role="status" data-testid="call-status" :data-status="call.status">{{ statusText }}</p>
+          <p class="small" role="status" data-testid="call-status" :data-status="call.status">
+            {{ statusText }}
+          </p>
         </div>
-        <button class="icon-btn" :aria-label="t('call.chat')" @click="openChat"><MessageCircle :size="21" /></button>
-        <button class="icon-btn" :aria-label="t('call.minimize')" @click="call.minimized = true"><Minimize2 :size="20" /></button>
+        <button class="icon-btn" :aria-label="t('call.chat')" @click="openChat">
+          <MessageCircle :size="21" />
+        </button>
+        <button class="icon-btn" :aria-label="t('call.minimize')" @click="call.minimized = true">
+          <Minimize2 :size="20" />
+        </button>
       </header>
-      <button v-if="soundBlocked" class="btn primary unlock" @click="unlock">{{ t('call.playSound') }}</button>
+      <button v-if="soundBlocked" class="btn primary unlock" @click="unlock">
+        {{ t('call.playSound') }}
+      </button>
 
       <div class="stage" :class="{ sharing: shared }">
-        <VideoTile v-if="shared" class="screen" :stream="shared.screen" :name="nameOf(shared)" video contain />
+        <VideoTile
+          v-if="shared"
+          class="screen"
+          :stream="shared.screen"
+          :name="nameOf(shared)"
+          video
+          contain
+        />
         <div class="grid" :style="{ '--columns': columns }">
           <VideoTile
             v-for="person in people"
@@ -127,7 +153,9 @@ function openChat() {
               <component :is="person.locallyMuted ? VolumeX : Volume2" :size="17" />
             </button>
           </VideoTile>
-          <div v-if="!people.length && call.room" class="alone"><AvatarImage :room="call.room" :size="120" /></div>
+          <div v-if="!people.length && call.room" class="alone">
+            <AvatarImage :room="call.room" :size="120" />
+          </div>
         </div>
         <VideoTile
           class="self"
@@ -143,18 +171,58 @@ function openChat() {
       </div>
 
       <footer>
-        <button v-if="may(Permission.PublishAudio)" class="control" :class="{ off: !call.local.audio }" :aria-label="t(call.local.audio ? 'call.mute' : 'call.unmute')" data-testid="toggle-audio" @click="call.toggleAudio">
+        <button
+          v-if="may(Permission.PublishAudio)"
+          class="control"
+          :class="{ off: !call.local.audio }"
+          :aria-label="t(call.local.audio ? 'call.mute' : 'call.unmute')"
+          data-testid="toggle-audio"
+          @click="call.toggleAudio"
+        >
           <component :is="call.local.audio ? Mic : MicOff" :size="23" />
         </button>
-        <button v-if="may(Permission.PublishVideo)" class="control" :class="{ off: !call.local.video }" :aria-label="t(call.local.video ? 'call.cameraOff' : 'call.cameraOn')" data-testid="toggle-video" @click="call.toggleVideo">
+        <button
+          v-if="may(Permission.PublishVideo)"
+          class="control"
+          :class="{ off: !call.local.video }"
+          :aria-label="t(call.local.video ? 'call.cameraOff' : 'call.cameraOn')"
+          data-testid="toggle-video"
+          @click="call.toggleVideo"
+        >
           <component :is="call.local.video ? Video : VideoOff" :size="23" />
         </button>
-        <button v-if="call.local.video && cameras > 1" class="control" :aria-label="t('call.flip')" @click="call.flipCamera"><SwitchCamera :size="22" /></button>
-        <button v-if="screenShareSupported() && may(Permission.PublishScreen)" class="control" :aria-label="t(call.local.screen ? 'call.stopShare' : 'call.share')" @click="call.toggleScreen">
+        <button
+          v-if="call.local.video && cameras > 1"
+          class="control"
+          :aria-label="t('call.flip')"
+          @click="call.flipCamera"
+        >
+          <SwitchCamera :size="22" />
+        </button>
+        <button
+          v-if="screenShareSupported() && may(Permission.PublishScreen)"
+          class="control"
+          :aria-label="t(call.local.screen ? 'call.stopShare' : 'call.share')"
+          @click="call.toggleScreen"
+        >
           <component :is="call.local.screen ? MonitorX : MonitorUp" :size="22" />
         </button>
-        <button class="control" :aria-pressed="call.handRaised" :aria-label="t(call.handRaised ? 'call.lowerHand' : 'call.raiseHand')" @click="call.toggleHand"><Hand :size="22" /></button>
-        <button class="control end" :aria-label="t('call.leave')" data-testid="leave-call" @click="call.leave()"><PhoneOff :size="23" /></button>
+        <button
+          class="control"
+          :aria-pressed="call.handRaised"
+          :aria-label="t(call.handRaised ? 'call.lowerHand' : 'call.raiseHand')"
+          @click="call.toggleHand"
+        >
+          <Hand :size="22" />
+        </button>
+        <button
+          class="control end"
+          :aria-label="t('call.leave')"
+          data-testid="leave-call"
+          @click="call.leave()"
+        >
+          <PhoneOff :size="23" />
+        </button>
         <button v-if="canEndAll" class="btn end-all" @click="call.leave(true)">{{ t('call.endAll') }}</button>
       </footer>
     </template>
@@ -191,7 +259,8 @@ header {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: calc(10px + env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) 10px max(14px, env(safe-area-inset-left));
+  padding: calc(10px + env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) 10px
+    max(14px, env(safe-area-inset-left));
 }
 .icon-btn:hover:not(:disabled) {
   background: rgb(255 255 255 / 14%);
