@@ -500,6 +500,7 @@ export class CallEngine extends Emitter<CallEvents> {
           screen: null,
         }
         this.participants.set(user.sessionId, person)
+        this.absent = 0
         if (!this.before.has(user.sessionId)) this.emit('joined', person)
         this.connectTo(user)
         this.repeatState(user.sessionId)

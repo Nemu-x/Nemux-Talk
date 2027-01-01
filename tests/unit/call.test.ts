@@ -303,6 +303,7 @@ describe('a one-to-one call', () => {
     signaling.show(['m', AUDIO])
     expect(engine.status).toBe('reconnecting')
     await vi.advanceTimersByTimeAsync(1000)
+    backend.inCall.mockResolvedValue(['b', 'm'])
     signaling.show(['b', AUDIO], ['m', AUDIO])
     await vi.advanceTimersByTimeAsync(5000)
     expect(ended).not.toHaveBeenCalled()
