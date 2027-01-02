@@ -63,6 +63,9 @@ const capabilities = services().capabilities
 const me = services().user.id
 const { features } = services().config
 
+const root = useTemplateRef<HTMLElement>('root')
+/** Too small for messages and information side by side. */
+const narrow = ref(false)
 const scroller = useTemplateRef<HTMLElement>('scroller')
 const content = useTemplateRef<HTMLElement>('content')
 const composer = useTemplateRef<InstanceType<typeof ChatComposer>>('composer')
@@ -86,7 +89,6 @@ const threads = shallowRef<ThreadInfo[] | null>(null)
 const highlighted = ref(0)
 const pinned = shallowRef<ChatMessage | null>(null)
 const dragging = ref(false)
-const consent = ref<{ video: boolean } | null>(null)
 
 const room = computed(() => chat.room)
 const moderator = computed(() => MODERATOR_TYPES.includes(room.value?.participantType ?? 0))
@@ -155,6 +157,7 @@ watch(
       atBottom.value = true
       scrollToEnd()
     }
+    await follow()
     void loadPinned()
   },
   { immediate: true },
@@ -258,8 +261,12 @@ function scrollToEnd() {
 function keepEnd() {
   if (atBottom.value && chat.atLatest && !returning) scrollToEnd()
 }
-const resized = new ResizeObserver(keepEnd)
+const resized = new ResizeObserver(() => {
+  narrow.value = (root.value?.clientWidth ?? 0) <= 700
+  keepEnd()
+})
 onMounted(() => {
+  if (root.value) resized.observe(root.value)
   for (const element of [scroller.value, content.value]) if (element) resized.observe(element)
 })
 onBeforeUnmount(() => resized.disconnect())
@@ -318,6 +325,26 @@ async function jump(id: number) {
   highlighted.value = id
   setTimeout(() => (highlighted.value = 0), 2500)
 }
+function jumpFromInfo(id: number) {
+  // On a small screen the information covers the messages.
+  if (narrow.value) showInfo.value = false
+  void jump(id)
+}
+/** From a link, the search or the list: to one message, or to the information. */
+async function follow() {
+  const { message, info, ...query } = route.query
+  if (!message && !info) return
+  if (info) showInfo.value = true
+  await router.replace({ query })
+  const id = Number(message)
+  if (Number.isInteger(id) && id > 0) await jump(id)
+}
+watch(
+  () => [route.query.message, route.query.info],
+  () => {
+    if (route.name === 'chat' && !chat.loading && chat.token === route.params.token) void follow()
+  },
+)
 async function toLatest() {
   await chat.jumpToLatest().catch((error) => ui.toast(errorText(error), 'error'))
   await nextTick()
@@ -415,15 +442,7 @@ async function search() {
 const openThread = (id: number) =>
   router.push({ name: 'chat', params: { token: chat.token }, query: { thread: id } })
 const showThreads = () => run(async () => (threads.value = await services().api.threads(chat.token)))
-function startCall(video: boolean) {
-  const required = capabilities.config<number>('call', 'recording-consent', 0)
-  if (required === 1 || (required === 2 && room.value?.recordingConsent === 1)) consent.value = { video }
-  else void call.join(chat.token, { video })
-}
-function agree() {
-  if (consent.value) void call.join(chat.token, { video: consent.value.video, recordingConsent: true })
-  consent.value = null
-}
+const startCall = (video: boolean) => call.prepare(chat.token, video)
 function onDrop(event: DragEvent) {
   dragging.value = false
   if (blocked.value === null) composer.value?.addFiles(event.dataTransfer?.files ?? [])
@@ -432,6 +451,7 @@ function onDrop(event: DragEvent) {
 
 <template>
   <div
+    ref="root"
     class="chat"
     @dragover.prevent="dragging = true"
     @dragleave.self="dragging = false"
@@ -631,7 +651,15 @@ function onDrop(event: DragEvent) {
       <div v-if="dragging" class="drop">{{ t('chat.dropFiles') }}</div>
     </div>
 
-    <RoomInfo v-if="showInfo && room" :room="room" @close="showInfo = false" @threads="showThreads" />
+    <RoomInfo
+      v-if="showInfo && room"
+      :room="room"
+      :narrow="narrow"
+      @close="showInfo = false"
+      @threads="showThreads"
+      @jump="jumpFromInfo"
+      @media="(file) => (media = file)"
+    />
 
     <div
       v-if="menu"
@@ -665,13 +693,6 @@ function onDrop(event: DragEvent) {
         <button class="btn" @click="threads = null">{{ t('common.close') }}</button>
       </div>
     </div>
-    <div v-if="consent" class="overlay">
-      <div v-focus-inside class="dialog" role="alertdialog" aria-modal="true" :aria-label="t('call.consent')">
-        <p>{{ t('call.consent') }}</p>
-        <button class="btn primary" @click="agree">{{ t('call.agree') }}</button>
-        <button class="btn" @click="consent = null">{{ t('common.cancel') }}</button>
-      </div>
-    </div>
     <RoomPicker
       v-if="forwarding"
       :title="t('action.forwardTo')"
@@ -684,6 +705,7 @@ function onDrop(event: DragEvent) {
 
 <style scoped>
 .chat {
+  position: relative;
   display: flex;
   height: 100%;
 }

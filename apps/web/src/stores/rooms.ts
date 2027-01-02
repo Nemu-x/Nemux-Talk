@@ -1,10 +1,11 @@
-import { type Room, RoomType } from '@nemux/shared'
+import { type ConversationTag, type Room, RoomType } from '@nemux/shared'
 import { defineStore } from 'pinia'
 import { computed, ref, shallowRef } from 'vue'
 import { services } from '../lib/services'
 import { isGroup } from '../lib/urls'
 
-export type RoomFilter = 'all' | 'unread' | 'groups' | 'archived'
+/** "tag:" and its id stand for a folder. */
+export type RoomFilter = 'all' | 'unread' | 'groups' | 'archived' | `tag:${string}`
 
 const ACTIVE_MS = 20_000
 const HIDDEN_MS = 90_000
@@ -24,6 +25,7 @@ export function filterRooms(rooms: Room[], filter: RoomFilter, query: string): R
     if (filter === 'archived') return room.isArchived
     if (room.isArchived) return false
     if (filter === 'unread') return room.unreadMessages > 0
+    if (filter.startsWith('tag:')) return room.tagIds.includes(filter.slice(4))
     return filter === 'groups' ? isGroup(room) : true
   })
 }
@@ -37,6 +39,10 @@ export const useRooms = defineStore('rooms', () => {
     sorted.value.reduce((sum, room) => sum + (room.isArchived || !room.unreadMessages ? 0 : 1), 0),
   )
   const calls = computed(() => sorted.value.filter((room) => room.hasCall))
+  /** What the list shows. Here, because the navigation can choose a folder as well. */
+  const filter = ref<RoomFilter>('all')
+  const tags = shallowRef<ConversationTag[]>([])
+  const tagsOf = (room: Room) => tags.value.filter((tag) => room.tagIds.includes(tag.id))
 
   let modifiedSince = 0
   let lastFull = 0
@@ -121,6 +127,7 @@ export const useRooms = defineStore('rooms', () => {
 
   function start(): void {
     void refresh(true).finally(schedule)
+    void loadTags()
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden) void refresh()
       schedule()
@@ -128,11 +135,23 @@ export const useRooms = defineStore('rooms', () => {
     addEventListener('online', () => void refresh())
   }
 
+  /** Folders are a feature of Talk 24. Without them nothing else is missing. */
+  async function loadTags(): Promise<void> {
+    if (!services().capabilities.has('conversation-tags')) return
+    const all = await services()
+      .api.tags()
+      .catch(() => null)
+    if (!all) return
+    tags.value = all.filter((tag) => tag.type === 'custom')
+    if (filter.value.startsWith('tag:') && !tags.value.some((tag) => `tag:${tag.id}` === filter.value))
+      filter.value = 'all'
+  }
+
   const findOneToOne = (userId: string): Room | undefined =>
     sorted.value.find((room) => room.type === RoomType.OneToOne && room.name === userId)
 
   return {
-    byToken, sorted, loaded, error, unreadTotal, calls,
-    start, refresh, upsert, patch, read, afterReading, remove, findOneToOne,
+    byToken, sorted, loaded, error, unreadTotal, calls, filter, tags,
+    start, refresh, upsert, patch, read, afterReading, remove, findOneToOne, loadTags, tagsOf,
   } // prettier-ignore
 })

@@ -1,11 +1,15 @@
 <script setup lang="ts">
+import { X } from '@lucide/vue'
 import { type AppConfig, Session } from '@nemux/auth'
 import { computed, onMounted, ref, shallowRef, watch } from 'vue'
 import { RouterView, useRoute, useRouter } from 'vue-router'
 import AppNav from './components/AppNav.vue'
+import AskDialog from './components/AskDialog.vue'
+import CallConsent from './components/CallConsent.vue'
 import CallEnded from './components/CallEnded.vue'
 import CallScreen from './components/CallScreen.vue'
 import IncomingCall from './components/IncomingCall.vue'
+import NewConversation from './components/NewConversation.vue'
 import PushOffer from './components/PushOffer.vue'
 import { t } from './i18n'
 import { errorText } from './lib/errors'
@@ -13,6 +17,7 @@ import { connect, loadConfig } from './lib/services'
 import { HEX } from './lib/theme'
 import { useCall } from './stores/call'
 import { useChat } from './stores/chat'
+import { useCreate } from './stores/create'
 import { usePush } from './stores/push'
 import { useRealtime } from './stores/realtime'
 import { useRooms } from './stores/rooms'
@@ -25,6 +30,7 @@ const settings = useSettings()
 const rooms = useRooms()
 const call = useCall()
 const chat = useChat()
+const create = useCreate()
 const push = usePush()
 const phase = ref<'loading' | 'ready' | 'no-talk' | 'error'>('loading')
 const failure = shallowRef<unknown>(null)
@@ -117,6 +123,9 @@ function update() {
     <CallScreen v-if="call.active" />
     <CallEnded v-if="call.finished && !call.active" :call="call.finished" />
     <PushOffer v-if="push.offer && route.name !== 'chat' && route.name !== 'settings' && !call.active" />
+    <NewConversation v-if="create.step" />
+    <AskDialog />
+    <CallConsent v-if="call.asking" />
     <IncomingCall v-if="call.incoming" :room="call.incoming" />
   </div>
   <div v-else class="splash">
@@ -142,7 +151,11 @@ function update() {
       :class="toast.kind"
       @click="ui.dismiss(toast.id)"
     >
-      {{ toast.text }}
+      <span class="grow">{{ toast.text }}</span>
+      <button v-if="toast.action" class="btn" data-testid="toast-action" @click="toast.action.run()">
+        {{ toast.action.label }}
+      </button>
+      <button v-if="toast.action" class="icon-btn" :aria-label="t('common.close')"><X :size="17" /></button>
     </div>
   </div>
 </template>

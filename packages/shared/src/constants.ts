@@ -22,6 +22,8 @@ export const ParticipantType = {
 } as const
 
 export const Permission = {
+  /** Has to be set with every own choice, otherwise "nothing" would mean "as usual". */
+  Custom: 1,
   StartCall: 2,
   JoinCall: 4,
   IgnoreLobby: 8,
@@ -30,6 +32,20 @@ export const Permission = {
   PublishScreen: 64,
   Chat: 128,
   React: 256,
+} as const
+
+/** Kinds of people and groups that the search of Nextcloud knows (OCP\Share\IShare::TYPE_*). */
+export const ShareType = { User: 0, Group: 1, Email: 4, Team: 7 } as const
+
+export const Listable = { None: 0, Users: 1, Everyone: 2 } as const
+
+export const Recording = {
+  Off: 0,
+  Video: 1,
+  Audio: 2,
+  StartingVideo: 3,
+  StartingAudio: 4,
+  Failed: 5,
 } as const
 
 export const SessionState = { Inactive: 0, Active: 1 } as const

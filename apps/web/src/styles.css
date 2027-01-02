@@ -364,3 +364,106 @@ input[type='range'] {
     transform: translateY(6px);
   }
 }
+/* Windows with several steps: the head and the button stay, the middle scrolls. */
+.dialog.flow {
+  gap: 0;
+  width: min(520px, 100%);
+  height: min(680px, 90dvh);
+  max-height: none;
+  padding: 0;
+  overflow: hidden;
+}
+.flow > header {
+  gap: 4px;
+  padding: 8px 8px 4px 16px;
+}
+.flow > .inner {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+.flow .scroll {
+  display: grid;
+  flex: 1;
+  gap: 12px;
+  align-content: start;
+  min-height: 0;
+  padding: 8px 16px 16px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.flow footer {
+  padding: 10px 16px calc(12px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--line);
+}
+@media (max-width: 767px) {
+  .overlay.full {
+    padding: 0;
+    place-items: stretch;
+  }
+  .overlay.full .dialog.flow {
+    width: 100%;
+    height: var(--app-height, 100dvh);
+    padding-top: env(safe-area-inset-top);
+    border: 0;
+    border-radius: 0;
+  }
+}
+.block {
+  display: block;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 220px;
+  min-height: 34px;
+  padding: 0 12px;
+  border-radius: 17px;
+  background: var(--surface-2);
+}
+.chip[aria-pressed='true'] {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.tick {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border: 2px solid var(--muted);
+  border-radius: 50%;
+}
+.tick.on {
+  color: var(--on-accent);
+  border-color: var(--accent);
+  background: var(--accent);
+}
+.skeleton {
+  min-height: 18px;
+  border-radius: 9px;
+  background: var(--surface-2);
+}
+.skeleton.round {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion='reduced']) .skeleton {
+    animation: wait 1.2s ease-in-out infinite alternate;
+  }
+}
+@keyframes wait {
+  to {
+    opacity: 0.45;
+  }
+}

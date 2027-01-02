@@ -11,6 +11,7 @@ import {
 import type { ChatMessage, RichObject } from '@nemux/shared'
 import { computed, ref } from 'vue'
 import { formatTime, t } from '../i18n'
+import { fileSize, kindOfFile as kind } from '../lib/files'
 import { previewText } from '../lib/markdown'
 import { services } from '../lib/services'
 import { attachments, filePreview, fileUrl } from '../lib/urls'
@@ -46,15 +47,8 @@ const parent = computed(() => props.message.parent)
 /** A bare "{file}" is only the placeholder of the attachment shown below it. */
 const text = computed(() => (/^(\{file\d*\}\s*)+$/.test(props.message.message) ? '' : props.message.message))
 const brokenPreviews = ref(new Set<string>())
-const kind = (file: RichObject) => (file.mimetype ?? '').split('/')[0]
 const canPreview = (file: RichObject) =>
   file['preview-available'] === 'yes' && !brokenPreviews.value.has(file.id)
-function size(file: RichObject): string {
-  const bytes = Number(file.size)
-  if (!bytes) return ''
-  const unit = Math.min(3, Math.floor(Math.log(bytes) / Math.log(1024)))
-  return `${(bytes / 1024 ** unit).toFixed(unit ? 1 : 0)} ${['B', 'KB', 'MB', 'GB'][unit]}`
-}
 const markBroken = (id: string) => (brokenPreviews.value = new Set(brokenPreviews.value).add(id))
 </script>
 
@@ -109,7 +103,7 @@ const markBroken = (id: string) => (brokenPreviews.value = new Set(brokenPreview
             <FileIcon :size="20" aria-hidden="true" />
             <span class="grow">
               <span class="ellipsis block">{{ file.name }}</span>
-              <span class="small muted">{{ size(file) }}</span>
+              <span class="small muted">{{ fileSize(file) }}</span>
             </span>
             <a
               v-if="fileUrl(file)"
