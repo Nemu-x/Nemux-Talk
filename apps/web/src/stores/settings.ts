@@ -34,6 +34,8 @@ const defaults = {
   ...defaultAppearance,
   /** Width of the list of conversations on large screens, 0 for the automatic one. */
   sidebar: 0,
+  /** Only symbols on the left, also where there is space for words. */
+  smallNavigation: false,
   language: 'auto',
   hourCycle: 'auto' as 'auto' | 'h23' | 'h12',
   outputDeviceId: '',

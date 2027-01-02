@@ -1,4 +1,15 @@
-import type { ChatMessage, Participant, RichObject, Room } from '@nemux/shared'
+import type {
+  ChatMessage,
+  ConversationTag,
+  FoundMessage,
+  Meeting,
+  Participant,
+  Poll,
+  Reminder,
+  RichObject,
+  Room,
+  ScheduledMessage,
+} from '@nemux/shared'
 
 type Raw = Record<string, unknown>
 
@@ -6,6 +17,7 @@ const isRaw = (value: unknown): value is Raw => typeof value === 'object' && val
 const str = (value: unknown, fallback = '') => (typeof value === 'string' ? value : fallback)
 const num = (value: unknown, fallback = 0) =>
   typeof value === 'number' && Number.isFinite(value) ? value : fallback
+const list = (value: unknown): Raw[] => (Array.isArray(value) ? value.filter(isRaw) : [])
 
 /** PHP encodes an empty map as [], so arrays are treated as "no entries". */
 function record(value: unknown): Raw {
@@ -108,6 +120,22 @@ export function parseRoom(value: unknown): Room | null {
     lobbyState: num(value.lobbyState),
     recordingConsent: num(value.recordingConsent),
     mentionPermissions: num(value.mentionPermissions),
+    objectType: str(value.objectType),
+    objectId: str(value.objectId),
+    hasPassword: value.hasPassword === true,
+    isCustomAvatar: value.isCustomAvatar === true,
+    listable: num(value.listable),
+    messageExpiration: num(value.messageExpiration),
+    lobbyTimer: num(value.lobbyTimer),
+    defaultPermissions: num(value.defaultPermissions),
+    callRecording: num(value.callRecording),
+    breakoutRoomMode: num(value.breakoutRoomMode),
+    isImportant: value.isImportant === true,
+    isSensitive: value.isSensitive === true,
+    hiddenPinnedId: num(value.hiddenPinnedId),
+    hasScheduledMessages: num(value.hasScheduledMessages),
+    tagIds: Array.isArray(value.tagIds) ? value.tagIds.map(String) : [],
+    remoteServer: str(value.remoteServer),
     status: str(value.status) || undefined,
     statusIcon: str(value.statusIcon) || null,
     statusMessage: str(value.statusMessage) || null,
@@ -119,8 +147,7 @@ export function parseRooms(value: unknown): Room[] {
 }
 
 export function parseParticipants(value: unknown): Participant[] {
-  if (!Array.isArray(value)) return []
-  return value.filter(isRaw).map((item) => ({
+  return list(value).map((item) => ({
     attendeeId: num(item.attendeeId),
     actorType: str(item.actorType),
     actorId: str(item.actorId),
@@ -128,6 +155,112 @@ export function parseParticipants(value: unknown): Participant[] {
     participantType: num(item.participantType),
     inCall: num(item.inCall),
     sessionIds: Array.isArray(item.sessionIds) ? item.sessionIds.map(String) : [],
+    permissions: num(item.permissions),
+    attendeePermissions: num(item.attendeePermissions),
     status: str(item.status) || undefined,
   }))
+}
+
+export const parseTags = (value: unknown): ConversationTag[] =>
+  list(value)
+    .map((item) => ({
+      id: String(item.id ?? ''),
+      name: str(item.name),
+      sortOrder: num(item.sortOrder),
+      collapsed: item.collapsed === true,
+      type: str(item.type),
+    }))
+    .filter((item) => item.id !== '')
+    .sort((a, b) => a.sortOrder - b.sortOrder)
+
+export const parseMeetings = (value: unknown): Meeting[] =>
+  list(value)
+    .map((item) => ({
+      name: str(item.eventName),
+      description: str(item.eventDescription),
+      link: str(item.eventLink),
+      start: num(item.start),
+      end: num(item.end),
+      token: str(item.roomToken),
+      roomName: str(item.roomDisplayName) || str(item.roomName),
+      roomType: num(item.roomType),
+      activeSince: num(item.roomActiveSince),
+      invited: num(item.invited),
+      accepted: num(item.accepted),
+    }))
+    .filter((item) => item.token !== '' && item.start > 0)
+    .sort((a, b) => a.start - b.start)
+
+export const parseScheduled = (value: unknown): ScheduledMessage[] =>
+  list(value)
+    .map((item) => ({
+      id: String(item.id ?? ''),
+      message: str(item.message),
+      sendAt: num(item.sendAt),
+      silent: item.silent === true,
+      threadId: num(item.threadId),
+    }))
+    .filter((item) => item.id !== '')
+    .sort((a, b) => a.sendAt - b.sendAt)
+
+export const parseReminders = (value: unknown): Reminder[] =>
+  list(value)
+    .map((item) => ({
+      token: str(item.roomToken),
+      messageId: num(item.messageId),
+      message: str(item.message),
+      messageParameters: richObjects(item.messageParameters),
+      actorDisplayName: str(item.actorDisplayName),
+      timestamp: num(item.reminderTimestamp),
+    }))
+    .filter((item) => item.token !== '' && item.messageId > 0)
+    .sort((a, b) => a.timestamp - b.timestamp)
+
+export function parsePoll(value: unknown): Poll | null {
+  if (!isRaw(value) || typeof value.id !== 'number') return null
+  const votes: Record<number, number> = {}
+  // The server calls them "option-0", "option-1" and so on. An empty map arrives as a list.
+  for (const [name, count] of Object.entries(record(value.votes))) {
+    const index = Number(name.replace('option-', ''))
+    if (Number.isInteger(index)) votes[index] = num(count)
+  }
+  return {
+    id: value.id,
+    question: str(value.question),
+    options: Array.isArray(value.options) ? value.options.map(String) : [],
+    actorType: str(value.actorType),
+    actorId: str(value.actorId),
+    actorDisplayName: str(value.actorDisplayName),
+    status: num(value.status),
+    resultMode: num(value.resultMode),
+    maxVotes: num(value.maxVotes),
+    numVoters: num(value.numVoters),
+    votedSelf: Array.isArray(value.votedSelf) ? value.votedSelf.map(Number) : [],
+    votes,
+    details: list(value.details).map((item) => ({
+      name: str(item.actorDisplayName),
+      actorType: str(item.actorType),
+      actorId: str(item.actorId),
+      optionId: num(item.optionId),
+    })),
+  }
+}
+
+export function parseFound(value: unknown, token = ''): FoundMessage[] {
+  return list(record(value).entries).flatMap((entry) => {
+    const attributes = record(entry.attributes)
+    const id = Number(attributes.messageId)
+    const conversation = str(attributes.conversation) || token
+    if (!Number.isInteger(id) || id <= 0 || !conversation) return []
+    return [
+      {
+        token: conversation,
+        id,
+        title: str(entry.title),
+        subline: str(entry.subline),
+        timestamp: Number(attributes.timestamp) || 0,
+        threadId: Number(attributes.threadId) || undefined,
+      },
+    ]
+  })
 }

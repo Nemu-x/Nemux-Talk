@@ -32,9 +32,9 @@ export default defineConfig({
     { name: 'interop', testMatch: 'audio.spec.ts' },
     { name: 'chromium', testIgnore: ['audio.spec.ts', 'visual.spec.ts'], use: chromium },
     { name: 'visual', testMatch: 'visual.spec.ts', use: chromium },
-    { name: 'firefox', testMatch: 'app.spec.ts', use: devices['Desktop Firefox'] },
-    { name: 'webkit', testMatch: 'app.spec.ts', use: devices['Desktop Safari'] },
-    { name: 'android', testMatch: 'app.spec.ts', use: devices['Pixel 7'] },
-    { name: 'iphone', testMatch: 'app.spec.ts', use: devices['iPhone 15'] },
+    { name: 'firefox', testMatch: /(app|groups)\.spec\.ts/, use: devices['Desktop Firefox'] },
+    { name: 'webkit', testMatch: /(app|groups)\.spec\.ts/, use: devices['Desktop Safari'] },
+    { name: 'android', testMatch: /(app|groups)\.spec\.ts/, use: devices['Pixel 7'] },
+    { name: 'iphone', testMatch: /(app|groups)\.spec\.ts/, use: devices['iPhone 15'] },
   ],
 })

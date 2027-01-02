@@ -64,6 +64,21 @@ export const useCall = defineStore('call', () => {
   const mediaMessage = (error: MediaError) =>
     t(`call.media.${error.problem}`, { device: t(`call.device.${error.kind}`) })
 
+  /** Asks what has to be asked before a call, and then joins it. */
+  const asking = shallowRef<{ token: string; video: boolean } | null>(null)
+  async function prepare(target: string, video: boolean): Promise<void> {
+    const room = useRooms().byToken.get(target)
+    const required = services().capabilities.config<number>('call', 'recording-consent', 0)
+    if (!active.value && (required === 1 || (required === 2 && room?.recordingConsent === 1)))
+      asking.value = { token: target, video }
+    else await join(target, { video })
+  }
+  async function agree(): Promise<void> {
+    const wanted = asking.value
+    asking.value = null
+    if (wanted) await join(wanted.token, { video: wanted.video, recordingConsent: true })
+  }
+
   async function join(
     target: string,
     options: { video: boolean; audio?: boolean; recordingConsent?: boolean },
@@ -321,8 +336,8 @@ export const useCall = defineStore('call', () => {
 
   return {
     token, status, participants, local, startedAt, minimized, handRaised, incoming, silenced, finished, engine,
-    active, room, lastError,
-    join, leave, toggleAudio, toggleVideo, flipCamera, toggleScreen, toggleHand, switchDevice,
+    active, room, lastError, asking,
+    prepare, agree, join, leave, toggleAudio, toggleVideo, flipCamera, toggleScreen, toggleHand, switchDevice,
     decline, silence, watchIncoming, leaveWithPage, openFromNotification, closeFinished, isVideo,
   } // prettier-ignore
 })

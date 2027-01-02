@@ -30,7 +30,9 @@ export type Query = Record<string, string | number | boolean | undefined | (stri
 
 export interface RequestOptions {
   query?: Query
+  /** A form or a text is sent as it is, everything else as JSON. */
   body?: unknown
+  headers?: Record<string, string>
   signal?: AbortSignal
   /** Retries on 429/503 for idempotent requests. Defaults to 3 for GET and 0 otherwise. */
   retries?: number
@@ -70,6 +72,8 @@ export class OcsClient extends Emitter<{ unauthorized: void }> {
   }
 
   async raw(method: string, url: string, options: RequestOptions = {}): Promise<Response> {
+    const { body } = options
+    const plain = typeof body === 'string' || body instanceof FormData
     let retries = options.retries ?? (method === 'GET' ? 3 : 0)
     let csrfRetried = false
     const backoff = new Backoff({ initialMs: 1000, maxMs: 30_000 })
@@ -88,9 +92,10 @@ export class OcsClient extends Emitter<{ unauthorized: void }> {
             Accept: 'application/json',
             'OCS-APIRequest': 'true',
             requesttoken: this.session.requestToken,
-            ...(options.body === undefined ? {} : { 'Content-Type': 'application/json' }),
+            ...(body === undefined || plain ? {} : { 'Content-Type': 'application/json' }),
+            ...options.headers,
           },
-          body: options.body === undefined ? undefined : JSON.stringify(options.body),
+          body: body === undefined ? undefined : plain ? body : JSON.stringify(body),
         })
       } catch (error) {
         if (options.signal?.aborted || isAbort(error)) throw error
