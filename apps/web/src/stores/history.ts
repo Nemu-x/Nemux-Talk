@@ -51,9 +51,7 @@ export const useHistory = defineStore('history', () => {
     const work = async () => {
       for (let room = waiting.shift(); room; room = waiting.shift()) {
         const { token, lastMessage } = room
-        const page = await api
-          .history(token, { limit: MESSAGES, includeLast: true })
-          .catch(() => null)
+        const page = await api.history(token, { limit: MESSAGES, includeLast: true }).catch(() => null)
         if (!page) continue
         byRoom.value = new Map(byRoom.value).set(token, {
           last: lastMessage?.id ?? 0,

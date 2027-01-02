@@ -99,7 +99,12 @@ function go(step: 'details' | 'meeting') {
       <button class="btn" :disabled="!chosen.length" @click="go('meeting')">
         <CalendarDays :size="18" aria-hidden="true" /> {{ t('create.meeting') }}
       </button>
-      <button class="btn primary" :disabled="!chosen.length" data-testid="selection-group" @click="go('details')">
+      <button
+        class="btn primary"
+        :disabled="!chosen.length"
+        data-testid="selection-group"
+        @click="go('details')"
+      >
         <Users :size="18" aria-hidden="true" /> {{ t('create.group') }}
       </button>
     </div>

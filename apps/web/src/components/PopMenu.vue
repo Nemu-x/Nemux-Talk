@@ -28,7 +28,15 @@ const style = computed(() => ({
       @contextmenu.prevent="emit('close')"
       @keydown.esc.stop="emit('close')"
     >
-      <div v-focus-inside class="menu sheet" data-testid="pop-menu" role="group" :aria-label="label" :style="style" @click.stop>
+      <div
+        v-focus-inside
+        class="menu sheet"
+        data-testid="pop-menu"
+        role="group"
+        :aria-label="label"
+        :style="style"
+        @click.stop
+      >
         <strong class="ellipsis block name">{{ label }}</strong>
         <slot />
       </div>

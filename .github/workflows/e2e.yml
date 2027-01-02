@@ -19,7 +19,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: chromium, browsers: chromium, run: --project=chromium app push files }
+          - { name: chromium, browsers: chromium, run: --project=chromium app groups push files }
           # Against the pictures in tests/visual. Maintenance makes new ones.
           - { name: visual, browsers: chromium, run: --project=visual --retries=0 }
           - { name: firefox, browsers: firefox, run: --project=firefox }
@@ -28,14 +28,14 @@ jobs:
           - {
               name: folder,
               browsers: chromium,
-              run: --project=chromium app files,
+              run: --project=chromium app groups files,
               services: folder,
               root: /cloud,
             }
           - {
               name: container,
               browsers: chromium,
-              run: --project=chromium app files,
+              run: --project=chromium app groups files,
               services: container,
               app: /talk/,
             }
@@ -60,7 +60,7 @@ jobs:
           - {
               name: Nextcloud 33,
               browsers: chromium,
-              run: --project=chromium app push files call recovery,
+              run: --project=chromium app groups push files call recovery,
               nextcloud: '33',
             }
           - {

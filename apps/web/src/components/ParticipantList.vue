@@ -1,6 +1,26 @@
 <script setup lang="ts">
-import { Ban, Bell, EllipsisVertical, Mail, MessageCircle, Shield, ShieldOff, UserMinus, UserPlus, Users, Volume2, VolumeX } from '@lucide/vue'
-import { MODERATOR_TYPES, type Participant, ParticipantType, Permission, type Room, RoomType } from '@nemux/shared'
+import {
+  Ban,
+  Bell,
+  EllipsisVertical,
+  Mail,
+  MessageCircle,
+  Shield,
+  ShieldOff,
+  UserMinus,
+  UserPlus,
+  Users,
+  Volume2,
+  VolumeX,
+} from '@lucide/vue'
+import {
+  MODERATOR_TYPES,
+  type Participant,
+  ParticipantType,
+  Permission,
+  type Room,
+  RoomType,
+} from '@nemux/shared'
 import { computed, ref, shallowRef, watch } from 'vue'
 import { t } from '../i18n'
 import { errorText } from '../lib/errors'
@@ -82,8 +102,7 @@ function add() {
   create.open('people', { members: [{ id, label, source: 'users' }], from: token })
 }
 const present = computed(
-  () =>
-    people.value?.map((person) => personKey({ id: person.actorId, source: person.actorType })) ?? [],
+  () => people.value?.map((person) => personKey({ id: person.actorId, source: person.actorType })) ?? [],
 )
 async function pick(person: Parameters<typeof create.toggle>[0]) {
   if (present.value.includes(personKey(person))) return

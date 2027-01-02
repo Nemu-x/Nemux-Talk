@@ -132,7 +132,9 @@ const RIGHTS = [
   ['screen', Permission.PublishScreen],
 ] as const
 /** 0 stands for what the administrator has set for everybody. */
-const rights = computed(() => props.room.defaultPermissions || capabilities.config('permissions', 'default', ALL))
+const rights = computed(
+  () => props.room.defaultPermissions || capabilities.config('permissions', 'default', ALL),
+)
 function setRight(right: number, on: boolean) {
   const next = (on ? rights.value | right : rights.value & ~right) | Permission.Custom
   return run(() => api.setDefaultPermissions(props.room.token, next))
@@ -236,11 +238,7 @@ async function destroy() {
         <code class="grow ellipsis" data-testid="conversation-link">{{ address }}</code>
         <button class="btn" @click="copy"><Copy :size="17" /> {{ t('manage.copy') }}</button>
       </div>
-      <form
-        v-if="isPublic || asking"
-        class="row address"
-        @submit.prevent="savePassword(password)"
-      >
+      <form v-if="isPublic || asking" class="row address" @submit.prevent="savePassword(password)">
         <input
           v-model="password"
           class="field grow"
@@ -316,7 +314,7 @@ async function destroy() {
         @set="(on) => run(() => api.setReadOnly(room.token, on))"
       />
       <SettingSwitch
-        v-if="capabilities.config('call', 'recording-consent', 0) === 2"
+        v-if="Number(capabilities.config('call', 'recording-consent', 0)) === 2"
         :label="t('manage.consent')"
         :hint="t('manage.consentHint')"
         :on="room.recordingConsent === 1"

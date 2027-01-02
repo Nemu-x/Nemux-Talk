@@ -14,9 +14,7 @@ export function fromLocalInput(value: string): number {
 
 /** A day from now at a full hour. */
 export function dayAt(days: number, hour: number, now = new Date()): number {
-  return Math.floor(
-    new Date(now.getFullYear(), now.getMonth(), now.getDate() + days, hour).getTime() / 1000,
-  )
+  return Math.floor(new Date(now.getFullYear(), now.getMonth(), now.getDate() + days, hour).getTime() / 1000)
 }
 
 /** Times that people want most often, without those that are over or nearly here. */

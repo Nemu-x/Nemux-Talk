@@ -1,5 +1,18 @@
 <script setup lang="ts">
-import { Archive, ArchiveRestore, Bell, BellOff, Check, Info, Mail, MailOpen, Plus, Star, StarOff, Tag } from '@lucide/vue'
+import {
+  Archive,
+  ArchiveRestore,
+  Bell,
+  BellOff,
+  Check,
+  Info,
+  Mail,
+  MailOpen,
+  Plus,
+  Star,
+  StarOff,
+  Tag,
+} from '@lucide/vue'
 import { NotificationLevel, type Room, RoomType } from '@nemux/shared'
 import { computed, ref } from 'vue'
 import { t } from '../i18n'
@@ -64,68 +77,62 @@ const addTag = () =>
 </script>
 
 <template>
-  <PopMenu
-    :x="x"
-    :y="y"
-    :label="tagging ? t('chats.tags') : room.displayName"
-   
-    @close="emit('close')"
-  >
-      <template v-if="!tagging">
-        <button data-testid="room-read" @click="read">
-          <component :is="unread ? MailOpen : Mail" :size="18" aria-hidden="true" />
-          {{ t(unread ? 'chats.markRead' : 'info.markUnread') }}
+  <PopMenu :x="x" :y="y" :label="tagging ? t('chats.tags') : room.displayName" @close="emit('close')">
+    <template v-if="!tagging">
+      <button data-testid="room-read" @click="read">
+        <component :is="unread ? MailOpen : Mail" :size="18" aria-hidden="true" />
+        {{ t(unread ? 'chats.markRead' : 'info.markUnread') }}
+      </button>
+      <button
+        data-testid="room-favorite"
+        @click="set({ isFavorite: !room.isFavorite }, () => api.setFavorite(room.token, !room.isFavorite))"
+      >
+        <component :is="room.isFavorite ? StarOff : Star" :size="18" aria-hidden="true" />
+        {{ t(room.isFavorite ? 'chats.unfavorite' : 'chats.favorite') }}
+      </button>
+      <button @click="mute">
+        <component :is="muted ? Bell : BellOff" :size="18" aria-hidden="true" />
+        {{ t(muted ? 'chats.unmute' : 'chats.mute') }}
+      </button>
+      <button v-if="capabilities.has('conversation-tags')" data-testid="room-tags" @click="tagging = true">
+        <Tag :size="18" aria-hidden="true" /> {{ t('chats.tags') }}
+      </button>
+      <button
+        v-if="capabilities.has('archived-conversations-v2')"
+        @click="set({ isArchived: !room.isArchived }, () => api.setArchived(room.token, !room.isArchived))"
+      >
+        <component :is="room.isArchived ? ArchiveRestore : Archive" :size="18" aria-hidden="true" />
+        {{ t(room.isArchived ? 'chats.unarchive' : 'info.archive') }}
+      </button>
+      <button @click="(emit('info'), emit('close'))">
+        <Info :size="18" aria-hidden="true" /> {{ t('info.title') }}
+      </button>
+    </template>
+    <template v-else>
+      <button
+        v-for="tag in rooms.tags"
+        :key="tag.id"
+        role="checkbox"
+        :aria-checked="room.tagIds.includes(tag.id)"
+        @click="toggleTag(tag.id)"
+      >
+        <span class="grow ellipsis">{{ tag.name }}</span>
+        <Check v-if="room.tagIds.includes(tag.id)" :size="18" aria-hidden="true" />
+      </button>
+      <form class="row new" @submit.prevent="addTag">
+        <input
+          v-model="name"
+          class="field"
+          maxlength="250"
+          :placeholder="t('chats.newTag')"
+          :aria-label="t('chats.newTag')"
+          data-testid="new-tag"
+        />
+        <button class="icon-btn add" :aria-label="t('chats.addTag')" :disabled="!name.trim()">
+          <Plus :size="20" />
         </button>
-        <button
-          data-testid="room-favorite"
-          @click="set({ isFavorite: !room.isFavorite }, () => api.setFavorite(room.token, !room.isFavorite))"
-        >
-          <component :is="room.isFavorite ? StarOff : Star" :size="18" aria-hidden="true" />
-          {{ t(room.isFavorite ? 'chats.unfavorite' : 'chats.favorite') }}
-        </button>
-        <button @click="mute">
-          <component :is="muted ? Bell : BellOff" :size="18" aria-hidden="true" />
-          {{ t(muted ? 'chats.unmute' : 'chats.mute') }}
-        </button>
-        <button v-if="capabilities.has('conversation-tags')" data-testid="room-tags" @click="tagging = true">
-          <Tag :size="18" aria-hidden="true" /> {{ t('chats.tags') }}
-        </button>
-        <button
-          v-if="capabilities.has('archived-conversations-v2')"
-          @click="set({ isArchived: !room.isArchived }, () => api.setArchived(room.token, !room.isArchived))"
-        >
-          <component :is="room.isArchived ? ArchiveRestore : Archive" :size="18" aria-hidden="true" />
-          {{ t(room.isArchived ? 'chats.unarchive' : 'info.archive') }}
-        </button>
-        <button @click="(emit('info'), emit('close'))">
-          <Info :size="18" aria-hidden="true" /> {{ t('info.title') }}
-        </button>
-      </template>
-      <template v-else>
-        <button
-          v-for="tag in rooms.tags"
-          :key="tag.id"
-          role="checkbox"
-          :aria-checked="room.tagIds.includes(tag.id)"
-          @click="toggleTag(tag.id)"
-        >
-          <span class="grow ellipsis">{{ tag.name }}</span>
-          <Check v-if="room.tagIds.includes(tag.id)" :size="18" aria-hidden="true" />
-        </button>
-        <form class="row new" @submit.prevent="addTag">
-          <input
-            v-model="name"
-            class="field"
-            maxlength="250"
-            :placeholder="t('chats.newTag')"
-            :aria-label="t('chats.newTag')"
-            data-testid="new-tag"
-          />
-          <button class="icon-btn add" :aria-label="t('chats.addTag')" :disabled="!name.trim()">
-            <Plus :size="20" />
-          </button>
-        </form>
-      </template>
+      </form>
+    </template>
   </PopMenu>
 </template>
 

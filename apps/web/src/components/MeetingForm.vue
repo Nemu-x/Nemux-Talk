@@ -31,9 +31,7 @@ const passwordNeeded = capabilities.config('conversations', 'force-passwords', f
 const canSchedule = computed(() => Boolean(calendars.value?.length))
 
 onMounted(async () => {
-  calendars.value = capabilities.has('schedule-meeting')
-    ? await api.calendars(user.id).catch(() => [])
-    : []
+  calendars.value = capabilities.has('schedule-meeting') ? await api.calendars(user.id).catch(() => []) : []
   // "personal" is the calendar that Nextcloud gives to everybody.
   calendar.value = (calendars.value.find((item) => item.uri === 'personal') ?? calendars.value[0])?.uri ?? ''
 })

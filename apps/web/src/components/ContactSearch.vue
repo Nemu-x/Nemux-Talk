@@ -102,7 +102,9 @@ const note = (item: ContactSuggestion) =>
       <button type="button" class="btn" @click="search(query.trim())">{{ t('common.retry') }}</button>
     </p>
     <ul v-else-if="state === 'loading'" class="list" :aria-label="t('common.loading')">
-      <li v-for="index in 4" :key="index" class="item"><span class="skeleton round" /><span class="skeleton grow" /></li>
+      <li v-for="index in 4" :key="index" class="item">
+        <span class="skeleton round" /><span class="skeleton grow" />
+      </li>
     </ul>
     <p v-else-if="state === 'done' && !results.length" class="note muted" role="status">
       {{ t('contacts.empty') }}

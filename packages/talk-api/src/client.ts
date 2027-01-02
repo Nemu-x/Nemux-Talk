@@ -179,8 +179,7 @@ export class TalkApi {
     this.change(on ? 'POST' : 'DELETE', token, '/public', on ? { password } : undefined)
   setPassword = (token: string, password: string) => this.change('PUT', token, '/password', { password })
   setListable = (token: string, scope: number) => this.change('PUT', token, '/listable', { scope })
-  setReadOnly = (token: string, on: boolean) =>
-    this.change('PUT', token, '/read-only', { state: Number(on) })
+  setReadOnly = (token: string, on: boolean) => this.change('PUT', token, '/read-only', { state: Number(on) })
   /** "until" in seconds, 0 for a lobby that stays until a moderator ends it. */
   setLobby = (token: string, on: boolean, until = 0) =>
     this.change('PUT', token, '/webinar/lobby', { state: Number(on), timer: on && until ? until : null })
@@ -561,9 +560,7 @@ export class TalkApi {
       V1 + path`/chat/${token}/share/overview`,
       { query: { limit: 7 } },
     )
-    return Object.fromEntries(
-      Object.entries(data).map(([type, items]) => [type, sharedMessages(items)]),
-    )
+    return Object.fromEntries(Object.entries(data).map(([type, items]) => [type, sharedMessages(items)]))
   }
 
   async shared(
@@ -589,7 +586,7 @@ export class TalkApi {
     return requirePoll((await this.http.ocs('POST', V1 + path`/poll/${token}`, { body: poll })).data)
   }
 
-  async poll(token: string, id: number | string): Promise<Poll> {
+  async pollResult(token: string, id: number | string): Promise<Poll> {
     return requirePoll((await this.http.ocs('GET', V1 + path`/poll/${token}/${id}`)).data)
   }
 

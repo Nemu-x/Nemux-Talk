@@ -59,11 +59,24 @@ function clear() {
       <span v-else-if="emoji" class="emoji">{{ emoji }}</span>
       <Camera v-else :size="23" aria-hidden="true" />
     </button>
-    <input ref="input" type="file" accept="image/png,image/jpeg,image/webp" hidden data-testid="picture-file" @change="choose" />
+    <input
+      ref="input"
+      type="file"
+      accept="image/png,image/jpeg,image/webp"
+      hidden
+      data-testid="picture-file"
+      @change="choose"
+    />
     <div v-if="open" class="choices">
       <div class="row">
         <button type="button" class="btn grow" @click="input?.click()">{{ t('create.fromDevice') }}</button>
-        <button v-if="picture || emoji" type="button" class="icon-btn" :aria-label="t('create.removePicture')" @click="clear">
+        <button
+          v-if="picture || emoji"
+          type="button"
+          class="icon-btn"
+          :aria-label="t('create.removePicture')"
+          @click="clear"
+        >
           <X :size="18" />
         </button>
       </div>

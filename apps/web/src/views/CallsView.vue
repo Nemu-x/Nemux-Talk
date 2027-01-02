@@ -146,7 +146,12 @@ async function join() {
         {{ t(history.busy ? 'common.loading' : 'calls.noRecent') }}
       </p>
       <ul class="list">
-        <li v-for="{ room, message } in history.calls" :key="message.id" class="entry" data-testid="past-call">
+        <li
+          v-for="{ room, message } in history.calls"
+          :key="message.id"
+          class="entry"
+          data-testid="past-call"
+        >
           <AvatarImage :room="room" :size="40" />
           <button class="grow title" @click="open(room.token)">
             <strong class="ellipsis block">{{ room.displayName }}</strong>

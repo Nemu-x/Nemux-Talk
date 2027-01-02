@@ -1,5 +1,16 @@
 <script setup lang="ts">
-import { ArrowLeft, Bell, BellOff, MessagesSquare, Phone, Star, StarOff, UserPlus, Video, X } from '@lucide/vue'
+import {
+  ArrowLeft,
+  Bell,
+  BellOff,
+  MessagesSquare,
+  Phone,
+  Star,
+  StarOff,
+  UserPlus,
+  Video,
+  X,
+} from '@lucide/vue'
 import {
   MODERATOR_TYPES,
   NotificationLevel,
@@ -102,7 +113,11 @@ const selected = (event: Event) => Number((event.target as HTMLSelectElement).va
 </script>
 
 <template>
-  <aside :class="{ page: narrow || tab === 'manage', narrow }" :aria-label="t('info.title')" data-testid="room-info">
+  <aside
+    :class="{ page: narrow || tab === 'manage', narrow }"
+    :aria-label="t('info.title')"
+    data-testid="room-info"
+  >
     <header class="row">
       <button class="icon-btn leave" :aria-label="t('common.back')" @click="emit('close')">
         <ArrowLeft :size="22" />

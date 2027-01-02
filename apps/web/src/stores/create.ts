@@ -13,7 +13,8 @@ import { useUi } from './ui'
 export type CreateStep = 'start' | 'people' | 'details' | 'find' | 'meeting'
 export type Access = 'closed' | 'link' | 'open'
 
-export const personKey = (person: { id: string; source?: string }) => `${person.source || 'users'}:${person.id}`
+export const personKey = (person: { id: string; source?: string }) =>
+  `${person.source || 'users'}:${person.id}`
 export const invitation = (person: ContactSuggestion): Invitation => ({
   id: person.id,
   source: person.source || 'users',
@@ -36,7 +37,10 @@ export const useCreate = defineStore('create', () => {
   const from = ref('')
   const busy = ref(false)
 
-  function open(next: CreateStep = 'start', options: { members?: ContactSuggestion[]; access?: Access; from?: string } = {}) {
+  function open(
+    next: CreateStep = 'start',
+    options: { members?: ContactSuggestion[]; access?: Access; from?: string } = {},
+  ) {
     members.value = options.members ?? []
     access.value = options.access ?? 'closed'
     from.value = options.from ?? ''
@@ -76,8 +80,7 @@ export const useCreate = defineStore('create', () => {
     guarded(async () => {
       // Without an id the server would answer with the notes of this person.
       if (!person.id) throw new Error('A person without an id')
-      const room =
-        useRooms().findOneToOne(person.id) ?? (await services().api.createOneToOne(person.id))
+      const room = useRooms().findOneToOne(person.id) ?? (await services().api.createOneToOne(person.id))
       show(room, call)
     })
 
